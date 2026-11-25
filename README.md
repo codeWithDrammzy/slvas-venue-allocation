@@ -4,7 +4,7 @@
 
 SLVAS allocates lecture venues automatically using explicit rules, detects clashes,
 explains every decision, and reports how well space is used. This repository is being
-built phase by phase according to `AGENTS.md`; **Phase 1 (data management) is complete**.
+built phase by phase according to `AGENTS.md`; **Phase 3 (allocation engine) is complete**.
 
 ## Stack
 
@@ -83,6 +83,42 @@ deliberate hard cases: `GST101` (480 students, projector + PA, 3 x 3h) and `CSC4
 (a computer lab for 150 students, which cannot be allocated). `--reset` deletes only
 seeded records before recreating them; admin users are never deleted.
 
+## Allocation engine (Phase 3)
+
+```powershell
+python manage.py generate_timetable --algorithm smart
+python manage.py generate_timetable --algorithm first_fit --no-activate
+```
+
+`allocation/engine.py` is pure Python (no Django imports). It expands each
+`SessionRequest` into weekly occurrences and places them with seven named hard
+constraints (active venue, capacity, type, facilities, venue free, lecturer free,
+course self-clash) and a weighted soft score
+`0.5*fit + 0.2*day_pref + 0.2*proximity + 0.1*spread`. Every allocation stores a
+human-readable `explanation`; every failure stores a specific `reason`.
+`first_fit_allocate()` is the unscored baseline. Runs are persisted by
+`allocation/services.py` as `TimetableRun` rows with `Allocation` and
+`UnallocatedSession` children; `--no-activate` archives a run instead of making it
+the single active timetable.
+
+Measured on the seeded dataset (137 placed sessions, 2 unplaced `CSC499` occurrences):
+
+| Metric | Smart | First-Fit |
+|---|---:|---:|
+| Allocated sessions | 137 | 137 |
+| Unallocated sessions | 2 | 2 |
+| Clashes | 0 | 0 |
+| Seat utilisation | 77.31% | 68.32% |
+| Wasted seats | 6,635 | 11,245 |
+| Room-hour utilisation | 41.17% | 41.17% |
+| Runtime | 563.45 ms | 66.18 ms |
+
+Metrics are recomputed from the results by `find_clashes()` and
+`compute_metrics()`; clash counts are never taken from allocator bookkeeping.
+Room-hour utilisation is identical because both algorithms place the same number
+of booked hours. Seat utilisation and wasted seats are percentages/counts over
+placed sessions, so the unallocatable lab course is excluded from both.
+
 ## Tests
 
 ```powershell
@@ -90,8 +126,9 @@ seeded records before recreating them; admin users are never deleted.
 ```
 
 `pytest.ini` points pytest-django at `config.settings`. The suite covers the Phase 0
-login/redirect checks, Phase 1 model validation/CRUD/permissions, and Phase 2 seed
-idempotency, reset safety, calibration and hard-case checks.
+login/redirect checks, Phase 1 model validation/CRUD/permissions, Phase 2 seed
+idempotency/reset/calibration, and Phase 3 engine tests (no database) plus seeded-data
+integration tests for both algorithms.
 
 ## Current state
 
@@ -104,6 +141,9 @@ idempotency, reset safety, calibration and hard-case checks.
 - Lecturers: read-only access to their own courses only; other pages return HTTP 403
 - Deterministic `seed_demo_data` command with `--reset` (6 buildings, 13 venues,
   14 lecturers, 70 courses, two marked hard cases)
+- Pure-Python allocation engine with named hard constraints, weighted scoring,
+  explanations, clash checker, metrics and a first-fit baseline; runs persisted via
+  `generate_timetable` service/command (no UI yet)
 - Enabled sidebar links: Dashboard, Venues, Courses. Timetable, Bookings and Settings
   remain disabled until their phases
 
@@ -114,7 +154,7 @@ config/       settings, urls
 accounts/     custom user + role
 venues/       Building, Venue, Facility models, forms and screens
 courses/      Course, SessionRequest models, forms and screens
-allocation/   engine.py, services.py, Allocation, BookingRequest (Phase 3+)
+allocation/   engine.py (pure Python), services.py, run/allocation models, management command
 dashboard/    metrics and charts (Phase 6)
 templates/    base.html, registration/login.html, venues/, courses/, includes/
 seed/         seed_demo_data management command
