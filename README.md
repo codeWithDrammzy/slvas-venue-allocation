@@ -4,7 +4,7 @@
 
 SLVAS allocates lecture venues automatically using explicit rules, detects clashes,
 explains every decision, and reports how well space is used. This repository is being
-built phase by phase according to `AGENTS.md`; **Phase 0 (setup) is complete**.
+built phase by phase according to `AGENTS.md`; **Phase 1 (data management) is complete**.
 
 ## Stack
 
@@ -52,15 +52,16 @@ or skip activation and call the environment's Python directly:
 ## Creating an admin user
 
 The custom user model (`accounts.User`) has a `role` of `admin` or `lecturer`
-(default: `lecturer`). The standard `createsuperuser` command does not prompt for
-`role`, so set it explicitly:
+(default: `lecturer`). The custom user manager forces `role=admin` for every
+superuser, so the standard command is all you need:
 
 ```powershell
-.\.venv\Scripts\python.exe manage.py shell -c "from accounts.models import User; User.objects.create_superuser(username='officer', email='officer@example.edu', password='choose-a-strong-password', role='admin')"
+python manage.py createsuperuser
 ```
 
-Alternatively, run `python manage.py createsuperuser` and then open
-<http://127.0.0.1:8000/admin/> and set **Role = Admin** on the user record.
+To create a lecturer instead, use the Django admin at
+<http://127.0.0.1:8000/admin/> and select **Role = Lecturer**, or create one in
+the shell with `User.objects.create_user(..., role='lecturer')`.
 
 A local demo superuser already exists in `db.sqlite3` (`admin` / `Admin123!`).
 Change this password before using the project anywhere beyond a local demo.
@@ -73,26 +74,31 @@ To rebuild the database from scratch, delete `db.sqlite3` and re-run `migrate`.
 .\.venv\Scripts\python.exe -m pytest -v
 ```
 
-`pytest.ini` points pytest-django at `config.settings`. Phase 0 includes two tests
-for the login page and the anonymous dashboard redirect.
+`pytest.ini` points pytest-django at `config.settings`. The suite covers the Phase 0
+login/redirect checks plus Phase 1 model validation, CRUD, role permissions and
+venue deactivation.
 
 ## Current state
 
-- Custom `accounts.User` with `role`, registered in the Django admin
+- Custom `accounts.User` with `role`; `createsuperuser` produces an admin
 - Base layout with sidebar, top bar/user menu, Tailwind palette, HTMX and Inter
-- Admin-only sidebar items: Venues, Settings
 - Styled login page and a dashboard shell with four placeholder KPI cards
-- Navigation items for unbuilt screens are present but disabled until their phases
+- Admin: venue list/search/filters, create/edit, deactivate/reactivate (no hard delete)
+- Admin: building and facility lists with inline add/edit; course CRUD with session
+  request fields on one form and a non-blocking "no suitable venue" warning
+- Lecturers: read-only access to their own courses only; other pages return HTTP 403
+- Enabled sidebar links: Dashboard, Venues, Courses. Timetable, Bookings and Settings
+  remain disabled until their phases
 
 ## Layout
 
 ```
 config/       settings, urls
 accounts/     custom user + role
-venues/       Building, Venue, Facility (Phase 1)
-courses/      Course, SessionRequest (Phase 1)
+venues/       Building, Venue, Facility models, forms and screens
+courses/      Course, SessionRequest models, forms and screens
 allocation/   engine.py, services.py, Allocation, BookingRequest (Phase 3+)
 dashboard/    metrics and charts (Phase 6)
-templates/    base.html, registration/login.html, dashboard/home.html
+templates/    base.html, registration/login.html, venues/, courses/, includes/
 tests/        pytest suite
 ```
