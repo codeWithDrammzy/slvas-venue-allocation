@@ -119,6 +119,19 @@ class EngineOutput:
     metrics: Dict[str, float | int] = field(default_factory=dict)
 
 
+@dataclass(frozen=True)
+class Suggestion:
+    """A ranked, validated candidate returned by ``suggest_placements``."""
+
+    venue_id: int
+    venue_name: str
+    day: str
+    start: int
+    end: int
+    score: float
+    explanation: str
+
+
 def expand_session_request(
     course_code: str,
     lecturer_id: int,
@@ -223,6 +236,116 @@ def course_has_no_overlapping_session(
     )
 
 
+def _session_identity(session: SessionData | AllocationResult) -> Tuple[str, int]:
+    """Sessions are the same occurrence when code and index match."""
+    inner = session.session if isinstance(session, AllocationResult) else session
+    return inner.course_code, inner.occurrence_index
+
+
+def _is_ignored(placed: AllocationResult, ignore: object) -> bool:
+    """``ignore`` may be the placement being moved or just its session."""
+    if ignore is None:
+        return False
+    if isinstance(ignore, AllocationResult):
+        return _session_identity(ignore) == _session_identity(placed)
+    if isinstance(ignore, SessionData):
+        return _session_identity(ignore) == _session_identity(placed)
+    return False
+
+
+def check_placement(
+    venue: VenueData,
+    session: SessionData,
+    day: str,
+    start_hour: int,
+    existing_allocations: Sequence[AllocationResult],
+    ignore: object = None,
+) -> List[str]:
+    """List every violated hard constraint in plain English (empty means valid).
+
+    This is the single source of truth for the allocator, the live edit check and
+    booking availability, so their rulings cannot differ. ``ignore`` excludes the
+    placement being moved, preventing a session from clashing with itself.
+    """
+    violations: List[str] = []
+    if not venue_is_active(venue):
+        violations.append(f"{venue.name} is not active.")
+    if not venue_has_capacity(venue, session):
+        violations.append(
+            f"Capacity {venue.capacity} < {session.expected_students} students."
+        )
+    if not venue_type_matches(venue, session):
+        violations.append(
+            f"{venue.name} is a {VENUE_TYPE_LABELS.get(venue.venue_type, venue.venue_type)}, "
+            f"but a {VENUE_TYPE_LABELS.get(session.required_type, session.required_type)} is required."
+        )
+    if not venue_has_required_facilities(venue, session):
+        missing = sorted(set(session.required_facilities) - set(venue.facilities))
+        violations.append(f"{venue.name} is missing {_facility_list(missing)}.")
+    if day not in DAYS:
+        violations.append(f"'{day}' is not a weekday (mon-fri).")
+    if start_hour < DAY_START or start_hour + session.duration_hours > DAY_END:
+        violations.append(
+            f"Session must fit inside {DAY_START:02d}:00-{DAY_END:02d}:00."
+        )
+
+    relevant = [
+        placed
+        for placed in existing_allocations
+        if not _is_ignored(placed, ignore)
+    ]
+    end = start_hour + session.duration_hours
+
+    venue_clash = next(
+        (
+            placed
+            for placed in relevant
+            if placed.venue_id == venue.id
+            and placed.day == day
+            and _overlaps(start_hour, end, placed.start, placed.end)
+        ),
+        None,
+    )
+    if venue_clash is not None:
+        violations.append(
+            f"{venue.name} is already booked "
+            f"{venue_clash.start:02d}:00-{venue_clash.end:02d}:00 "
+            f"by {venue_clash.session.course_code}."
+        )
+
+    if not lecturer_is_free_for_duration(
+        session.lecturer_id, day, start_hour, session.duration_hours, relevant
+    ):
+        clash = next(
+            placed
+            for placed in relevant
+            if placed.session.lecturer_id == session.lecturer_id
+            and placed.day == day
+            and _overlaps(start_hour, end, placed.start, placed.end)
+        )
+        violations.append(
+            f"Lecturer is already teaching {clash.session.course_code} "
+            f"at {clash.start:02d}:00-{clash.end:02d}:00."
+        )
+
+    if not course_has_no_overlapping_session(
+        session.course_code, day, start_hour, session.duration_hours, relevant
+    ):
+        clash = next(
+            placed
+            for placed in relevant
+            if placed.session.course_code == session.course_code
+            and placed.day == day
+            and _overlaps(start_hour, end, placed.start, placed.end)
+        )
+        violations.append(
+            f"{session.course_code} already has a session "
+            f"at {clash.start:02d}:00-{clash.end:02d}:00."
+        )
+
+    return violations
+
+
 def passes_hard_constraints(
     venue: VenueData,
     session: SessionData,
@@ -231,21 +354,7 @@ def passes_hard_constraints(
     allocations: Sequence[AllocationResult],
 ) -> bool:
     """All seven hard constraints must pass for a (venue, day, start) candidate."""
-    return (
-        venue_is_active(venue)
-        and venue_has_capacity(venue, session)
-        and venue_type_matches(venue, session)
-        and venue_has_required_facilities(venue, session)
-        and start >= DAY_START
-        and start + session.duration_hours <= DAY_END
-        and venue_is_free_for_duration(venue, day, start, session.duration_hours, allocations)
-        and lecturer_is_free_for_duration(
-            session.lecturer_id, day, start, session.duration_hours, allocations
-        )
-        and course_has_no_overlapping_session(
-            session.course_code, day, start, session.duration_hours, allocations
-        )
-    )
+    return not check_placement(venue, session, day, start, allocations)
 
 
 # ---------------------------------------------------------------------------
@@ -347,6 +456,53 @@ def build_explanation(
         parts.append("first class of the day for this lecturer")
     parts.append(f"{session.duration_hours}h slot {start:02d}:00-{start + session.duration_hours:02d}:00")
     return "; ".join(parts) + "."
+
+
+def suggest_placements(
+    venues: Iterable[VenueData],
+    session: SessionData,
+    existing_allocations: Sequence[AllocationResult],
+    limit: int = 5,
+    ignore: object = None,
+) -> List[Suggestion]:
+    """Top-N validated candidates, ranked by the same score as ``smart_allocate``."""
+    if limit <= 0:
+        return []
+    venue_list = list(venues)
+    venues_by_id = {venue.id: venue for venue in venue_list}
+    day_order = {day: index for index, day in enumerate(DAYS)}
+    candidates: List[Suggestion] = []
+
+    for day in DAYS:
+        for start in range(DAY_START, DAY_END - session.duration_hours + 1):
+            for venue in venue_list:
+                if check_placement(venue, session, day, start, existing_allocations, ignore):
+                    continue
+                score, components = score_candidate(
+                    session, venue, day, start, existing_allocations, venues_by_id
+                )
+                candidates.append(
+                    Suggestion(
+                        venue_id=venue.id,
+                        venue_name=venue.name,
+                        day=day,
+                        start=start,
+                        end=start + session.duration_hours,
+                        score=score,
+                        explanation=build_explanation(session, venue, day, start, components),
+                    )
+                )
+
+    candidates.sort(
+        key=lambda option: (
+            -option.score,
+            day_order[option.day],
+            option.start,
+            option.venue_name,
+            option.venue_id,
+        )
+    )
+    return candidates[:limit]
 
 
 def diagnose_failure(
