@@ -1,0 +1,25 @@
+{% if user.role == 'admin' %}
+<button type="button" class="btn-primary" onclick="document.getElementById('generate-modal').showModal()">
+  Generate Timetable
+</button>
+
+<dialog id="generate-modal" aria-labelledby="generate-modal-title"
+        class="w-full max-w-md rounded-lg border border-slate-200 p-6 text-slate-900 shadow-xl backdrop:bg-slate-900/40">
+  <h2 id="generate-modal-title" class="text-lg font-semibold text-slate-900">Generate timetable?</h2>
+  <p class="mt-3 text-sm leading-relaxed text-slate-600">This will replace the active timetable.</p>
+  <div class="mt-6 flex flex-wrap justify-end gap-3">
+    <button type="button" class="btn-secondary" onclick="this.closest('dialog').close()">Cancel</button>
+    <button type="button" class="btn-primary"
+            hx-post="{% url 'timetable:generate' %}"
+            hx-swap="none"
+            hx-on::after-request="document.getElementById('generate-modal').close(); window.location.reload();">
+      <span class="btn-label">Generate</span>
+      <span class="htmx-indicator items-center gap-2" role="status">
+        <span class="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true"></span>
+        Generating&hellip;
+      </span>
+    </button>
+  </div>
+</dialog>
+<div id="generate-response" aria-live="polite"></div>
+{% endif %}

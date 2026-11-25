@@ -1,0 +1,230 @@
+{% extends "base.html" %}
+
+{% block title %}Timetable{% endblock %}
+{% block page_title %}Timetable{% endblock %}
+{% block page_subtitle %}
+<p class="mt-1 text-sm text-slate-600">Weekly teaching schedule for the active generated run.</p>
+{% endblock %}
+{% block page_actions %}
+<div class="flex flex-wrap gap-2">
+  <a href="{% url 'timetable:export' %}" class="btn-secondary">Export CSV</a>
+  {% include "timetable/generate_controls.html" %}
+</div>
+{% endblock %}
+
+{% block content %}
+{% if not run %}
+<div class="card p-12 text-center">
+  <h2 class="text-lg font-semibold text-slate-900">
+    {% if is_admin %}No timetable generated yet{% else %}No timetable has been generated yet{% endif %}
+  </h2>
+  <p class="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-slate-600">
+    {% if is_admin %}
+    Add venues and courses, then generate the timetable to see the weekly grid and clash report.
+    {% else %}
+    Contact the timetable officer once the semester schedule has been generated.
+    {% endif %}
+  </p>
+  {% if is_admin %}
+  <div class="mt-6 flex justify-center">
+    {% include "timetable/generate_controls.html" %}
+  </div>
+  {% endif %}
+</div>
+{% else %}
+
+<section aria-labelledby="run-heading" class="card mb-6 p-5">
+  <div class="flex flex-wrap items-start justify-between gap-4">
+    <div>
+      <h2 id="run-heading" class="text-lg font-semibold text-slate-900">Active run</h2>
+      <p class="mt-1 text-sm text-slate-600">
+        {{ run.get_algorithm_display }} &middot; generated {{ run.created_at|date:"d M Y H:i" }}
+      </p>
+    </div>
+    <dl class="grid w-full grid-cols-2 gap-4 sm:w-auto sm:grid-cols-4">
+      <div>
+        <dt class="text-xs font-medium uppercase tracking-wide text-slate-600">Allocated</dt>
+        <dd class="mt-1 text-lg font-semibold text-slate-900">{{ metrics.allocated_count }}</dd>
+      </div>
+      <div>
+        <dt class="text-xs font-medium uppercase tracking-wide text-slate-600">Unallocated</dt>
+        <dd class="mt-1 text-lg font-semibold text-slate-900">{{ metrics.unallocated_count }}</dd>
+      </div>
+      <div>
+        <dt class="text-xs font-medium uppercase tracking-wide text-slate-600">Clashes</dt>
+        <dd class="mt-1 text-lg font-semibold text-slate-900">{{ metrics.clash_count }}</dd>
+      </div>
+      <div>
+        <dt class="text-xs font-medium uppercase tracking-wide text-slate-600">Seat utilisation</dt>
+        <dd class="mt-1 text-lg font-semibold text-slate-900">{{ metrics.seat_utilisation|floatformat:1 }}%</dd>
+      </div>
+    </dl>
+  </div>
+</section>
+
+<section aria-labelledby="view-heading" class="mb-6">
+  <h2 id="view-heading" class="sr-only">Timetable view</h2>
+  <nav class="flex flex-wrap gap-2 border-b border-slate-200" aria-label="Timetable views">
+    {% for tab in tabs %}
+    <a href="{{ tab.url }}" aria-current="{% if tab.active %}page{% else %}false{% endif %}"
+       class="rounded-t-lg border-b-2 px-4 py-2.5 text-sm font-medium {% if tab.active %}border-accent text-primary{% else %}border-transparent text-slate-600 hover:text-slate-900{% endif %}">
+      {{ tab.label }}
+    </a>
+    {% endfor %}
+  </nav>
+
+  {% if options %}
+  <form method="get" class="card mt-4 flex flex-wrap items-end gap-4 p-5" role="search">
+    <input type="hidden" name="view" value="{{ view }}">
+    <div class="min-w-[16rem] flex-1">
+      <label for="timetable-selection" class="form-label">Select {{ view }}</label>
+      <select id="timetable-selection" name="{{ selection_param }}" class="form-input mt-1.5"
+              onchange="this.form.submit()">
+        {% for option in options %}
+        <option value="{{ option.id }}" {% if option.id == selected %}selected{% endif %}>{{ option.label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn-secondary">View</button>
+  </form>
+  {% endif %}
+</section>
+
+<section aria-labelledby="grid-heading" class="card overflow-x-auto">
+  <h2 id="grid-heading" class="sr-only">Weekly grid</h2>
+  <div class="min-w-[980px] grid gap-px bg-slate-200"
+       style="grid-template-columns: 4.5rem repeat(5, minmax(9rem, 1fr)); grid-auto-rows: 3.25rem;">
+    <div class="z-10 bg-slate-50 px-2 py-2 text-xs font-semibold uppercase tracking-wide text-slate-600"
+         style="grid-column: 1; grid-row: 1;">Time</div>
+    {% for day in days %}
+    <div class="z-10 bg-slate-50 px-3 py-2 text-center text-xs font-semibold uppercase tracking-wide text-slate-600"
+         style="grid-column: {{ day.column }}; grid-row: 1;">{{ day.label }}</div>
+    {% endfor %}
+
+    {% for hour in hours %}
+    <div class="bg-white px-2 py-3 text-right text-xs font-medium text-slate-600"
+         style="grid-column: 1; grid-row: {{ hour.row }};">{{ hour.label }}</div>
+    {% for day in days %}
+    <div class="bg-white" style="grid-column: {{ day.column }}; grid-row: {{ hour.row }};"></div>
+    {% endfor %}
+    {% endfor %}
+
+    {% for block in blocks %}
+    <button type="button" data-detail-open
+            class="relative z-10 flex flex-col items-start justify-center overflow-hidden rounded border border-black/10 px-2 py-1 text-left focus:outline-none focus:ring-2 focus:ring-primary/60 {{ block.background }} {{ block.text_colour }}"
+            style="grid-column: {{ block.grid_column }}; grid-row: {{ block.grid_row }};"
+            title="{{ block.code }} — {{ block.secondary }} — {{ block.time }}"
+            aria-label="{{ block.code }}, {{ block.secondary }}, {{ block.time }}. Show details."
+            data-code="{{ block.code }}"
+            data-title="{{ block.title }}"
+            data-lecturer="{{ block.lecturer }}"
+            data-venue="{{ block.venue }}"
+            data-building="{{ block.building }}"
+            data-capacity="{{ block.capacity }}"
+            data-expected="{{ block.expected }}"
+            data-time="{{ block.day_label }} {{ block.time }}"
+            data-score="{{ block.score }}"
+            data-explanation="{{ block.explanation }}">
+      <span class="w-full truncate text-xs font-semibold">{{ block.code }}</span>
+      <span class="w-full truncate text-[11px]">{{ block.secondary }}</span>
+      <span class="w-full truncate text-[10px] opacity-80">{{ block.time }}</span>
+    </button>
+    {% empty %}
+    <p class="col-span-full bg-white p-10 text-center text-sm text-slate-600">
+      No sessions scheduled for this selection.
+    </p>
+    {% endfor %}
+  </div>
+</section>
+
+<section aria-labelledby="unallocated-heading" class="card mt-6 overflow-hidden">
+  <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+    <h2 id="unallocated-heading" class="text-lg font-semibold text-slate-900">Unallocated sessions</h2>
+    <span class="badge-warning">{{ unallocated|length }} need attention</span>
+  </div>
+  {% if unallocated %}
+  <div class="max-h-96 overflow-auto">
+    <table class="w-full border-collapse">
+      <thead class="sticky top-0 z-10">
+        <tr>
+          <th scope="col" class="table-th">Course</th>
+          <th scope="col" class="table-th">Lecturer</th>
+          <th scope="col" class="table-th">Students</th>
+          <th scope="col" class="table-th">Reason</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in unallocated %}
+        <tr class="border-t border-slate-200">
+          <td class="table-td"><span class="font-medium text-slate-900">{{ row.code }}</span><br>{{ row.title }}</td>
+          <td class="table-td">{{ row.lecturer }}</td>
+          <td class="table-td">{{ row.students }}</td>
+          <td class="table-td"><span class="badge-warning">Unallocated</span> {{ row.reason }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="p-8 text-center text-sm text-slate-600">No unallocated sessions for this run.</p>
+  {% endif %}
+</section>
+
+<dialog id="allocation-detail" aria-labelledby="detail-title"
+        class="w-full max-w-lg rounded-lg border border-slate-200 p-6 text-slate-900 shadow-xl backdrop:bg-slate-900/40">
+  <div class="flex items-start justify-between gap-4">
+    <div>
+      <h2 id="detail-title" class="text-lg font-semibold text-slate-900" data-field="code"></h2>
+      <p class="mt-1 text-sm text-slate-600" data-field="title"></p>
+    </div>
+    <button type="button" class="btn-secondary" onclick="this.closest('dialog').close()" aria-label="Close details">Close</button>
+  </div>
+  <dl class="mt-5 grid gap-4 sm:grid-cols-2">
+    <div>
+      <dt class="text-xs font-medium uppercase tracking-wide text-slate-600">Lecturer</dt>
+      <dd class="mt-1 text-sm text-slate-900" data-field="lecturer"></dd>
+    </div>
+    <div>
+      <dt class="text-xs font-medium uppercase tracking-wide text-slate-600">Time</dt>
+      <dd class="mt-1 text-sm text-slate-900" data-field="time"></dd>
+    </div>
+    <div>
+      <dt class="text-xs font-medium uppercase tracking-wide text-slate-600">Venue</dt>
+      <dd class="mt-1 text-sm text-slate-900"><span data-field="venue"></span> &middot; <span data-field="building"></span> (cap <span data-field="capacity"></span>)</dd>
+    </div>
+    <div>
+      <dt class="text-xs font-medium uppercase tracking-wide text-slate-600">Students</dt>
+      <dd class="mt-1 text-sm text-slate-900" data-field="expected"></dd>
+    </div>
+    <div>
+      <dt class="text-xs font-medium uppercase tracking-wide text-slate-600">Score</dt>
+      <dd class="mt-1 text-sm text-slate-900" data-field="score"></dd>
+    </div>
+  </dl>
+  <div class="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-4">
+    <h3 class="text-sm font-semibold text-slate-900">Why this venue?</h3>
+    <p class="mt-2 text-sm leading-relaxed text-slate-600" data-field="explanation"></p>
+  </div>
+</dialog>
+
+<script>
+  (function () {
+    const modal = document.getElementById('allocation-detail');
+    if (!modal) return;
+    document.addEventListener('click', function (event) {
+      const trigger = event.target.closest('[data-detail-open]');
+      if (!trigger) return;
+      ['code', 'title', 'lecturer', 'venue', 'building', 'capacity',
+       'expected', 'time', 'score', 'explanation'].forEach(function (field) {
+        const target = modal.querySelector('[data-field="' + field + '"]');
+        if (target) target.textContent = trigger.dataset[field] || '';
+      });
+      modal.showModal();
+    });
+    modal.addEventListener('click', function (event) {
+      if (event.target === modal) modal.close();
+    });
+  })();
+</script>
+{% endif %}
+{% endblock %}

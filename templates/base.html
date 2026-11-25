@@ -52,6 +52,7 @@
     .badge-active { @apply inline-flex items-center rounded-full bg-green-50 px-2.5 py-1 text-xs font-medium text-green-800; }
     .badge-inactive { @apply inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600; }
     .badge-info { @apply inline-flex items-center rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-800; }
+    .badge-warning { @apply inline-flex items-center rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800; }
     .card { @apply rounded-lg border border-slate-200 bg-white shadow-sm; }
     .table-th { @apply sticky top-0 bg-slate-50 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600; }
     .table-td { @apply px-4 py-3 text-sm text-slate-600; }
@@ -80,8 +81,8 @@
         <span>Dashboard</span>
       </a>
 
-      <a href="#" aria-disabled="true" title="Available in a later phase"
-         class="flex items-center gap-3 rounded-md border-l-2 border-transparent px-3 py-2.5 text-sm font-medium text-blue-100 hover:bg-white/10 hover:text-white">
+      <a href="{% url 'timetable:home' %}" aria-current="{% if '/timetable/' in request.path %}page{% else %}false{% endif %}"
+         class="flex items-center gap-3 rounded-md border-l-2 px-3 py-2.5 text-sm font-medium {% if '/timetable/' in request.path %}border-accent bg-white/10 text-white{% else %}border-transparent text-blue-100 hover:bg-white/10 hover:text-white{% endif %}">
         <svg class="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
           <rect x="2.75" y="3.75" width="14.5" height="13.5" rx="1.5"/><path d="M2.75 8h14.5M7.75 8v9.25"/>
         </svg>

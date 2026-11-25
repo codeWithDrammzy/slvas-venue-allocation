@@ -11,4 +11,5 @@ urlpatterns = [
     path('', dashboard_views.home, name='dashboard'),
     path('venues/', include('venues.urls')),
     path('courses/', include('courses.urls')),
+    path('timetable/', include('allocation.urls')),
 ]
