@@ -68,6 +68,21 @@ Change this password before using the project anywhere beyond a local demo.
 
 To rebuild the database from scratch, delete `db.sqlite3` and re-run `migrate`.
 
+## Seed demo data
+
+```powershell
+python manage.py seed_demo_data
+python manage.py seed_demo_data --reset
+```
+
+The command is deterministic and safe to run twice: it creates 6 buildings, 13 venues
+(12 active, 1 under maintenance), 14 lecturers (`lecturer1` ... `lecturer14`, password
+`Lecturer123!`) and 70 courses with session requests. It prints a summary table with
+the demand ratio (251 requested hours / 600 available hours = 41.8%) and the two
+deliberate hard cases: `GST101` (480 students, projector + PA, 3 x 3h) and `CSC499`
+(a computer lab for 150 students, which cannot be allocated). `--reset` deletes only
+seeded records before recreating them; admin users are never deleted.
+
 ## Tests
 
 ```powershell
@@ -75,8 +90,8 @@ To rebuild the database from scratch, delete `db.sqlite3` and re-run `migrate`.
 ```
 
 `pytest.ini` points pytest-django at `config.settings`. The suite covers the Phase 0
-login/redirect checks plus Phase 1 model validation, CRUD, role permissions and
-venue deactivation.
+login/redirect checks, Phase 1 model validation/CRUD/permissions, and Phase 2 seed
+idempotency, reset safety, calibration and hard-case checks.
 
 ## Current state
 
@@ -87,6 +102,8 @@ venue deactivation.
 - Admin: building and facility lists with inline add/edit; course CRUD with session
   request fields on one form and a non-blocking "no suitable venue" warning
 - Lecturers: read-only access to their own courses only; other pages return HTTP 403
+- Deterministic `seed_demo_data` command with `--reset` (6 buildings, 13 venues,
+  14 lecturers, 70 courses, two marked hard cases)
 - Enabled sidebar links: Dashboard, Venues, Courses. Timetable, Bookings and Settings
   remain disabled until their phases
 
@@ -100,5 +117,6 @@ courses/      Course, SessionRequest models, forms and screens
 allocation/   engine.py, services.py, Allocation, BookingRequest (Phase 3+)
 dashboard/    metrics and charts (Phase 6)
 templates/    base.html, registration/login.html, venues/, courses/, includes/
+seed/         seed_demo_data management command
 tests/        pytest suite
 ```
