@@ -7,6 +7,7 @@ from django.db import transaction
 from django.test import override_settings
 
 from accounts.models import User
+from allocation.services import generate_timetable
 from courses.models import Course, SessionRequest
 from venues.models import Building, Facility, Venue
 
@@ -24,6 +25,15 @@ def seeded_module(django_db_setup, django_db_blocker):
             yield SimpleNamespace(seed_output=output.getvalue())
             # Roll back the module-level seed so other test modules stay isolated.
             transaction.set_rollback(True)
+
+
+@pytest.fixture(scope="module")
+def generated_runs(seeded_module, django_db_blocker):
+    """One smart (active) and one archived run shared by timetable UI tests."""
+    with django_db_blocker.unblock():
+        smart_run = generate_timetable(algorithm="smart", activate=True)
+        archived = generate_timetable(algorithm="first_fit", activate=False)
+        return SimpleNamespace(smart_id=smart_run.pk, archived_id=archived.pk)
 
 
 @pytest.fixture
