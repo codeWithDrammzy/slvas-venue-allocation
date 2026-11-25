@@ -1,22 +1,37 @@
 """Thin Django adapter around the pure-Python allocation engine.
 
-Views (Phase 4+) should call :func:`generate_timetable` rather than the engine
-directly, so all ORM conversion and persistence stays in one place.
+Views should call the functions here rather than the engine directly, so all
+ORM conversion, validation and persistence stays in one place.
 """
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
+from django.utils import timezone
 
 from courses.models import SessionRequest
 from venues.models import Venue
 
 from .engine import (
+    DAY_LABELS,
+    DAYS,
+    AllocationResult,
     SessionData,
+    UnallocatedResult,
     VenueData,
+    check_placement,
+    compute_metrics,
     expand_session_request,
     first_fit_allocate,
     smart_allocate,
 )
 from .models import Algorithm, Allocation, TimetableRun, UnallocatedSession
+
+
+class PlacementConflict(Exception):
+    """Raised when a placement violates one or more hard constraints."""
+
+    def __init__(self, violations):
+        self.violations = list(violations)
+        super().__init__("; ".join(self.violations))
 
 
 def _venue_data(venue: Venue) -> VenueData:
@@ -52,6 +67,131 @@ def _session_data(session_request: SessionRequest) -> list[SessionData]:
             if day.strip()
         ],
     )
+
+
+def _session_from_request(session_request: SessionRequest, occurrence_index: int = 0) -> SessionData:
+    """Convert one stored session request occurrence into engine input."""
+    course = session_request.course
+    return SessionData(
+        course_code=course.code,
+        lecturer_id=course.lecturer_id,
+        expected_students=course.expected_students,
+        required_type=course.required_type,
+        required_facilities=tuple(
+            sorted(course.required_facilities.values_list("name", flat=True))
+        ),
+        duration_hours=session_request.duration_hours,
+        preferred_days=tuple(
+            day.strip().lower()
+            for day in session_request.preferred_days.split(",")
+            if day.strip()
+        ),
+        occurrence_index=occurrence_index,
+        sessions_total=session_request.sessions_per_week,
+    )
+
+
+def allocation_result(allocation: Allocation) -> AllocationResult:
+    """Convert a stored placement (or its request) to an engine result."""
+    return AllocationResult(
+        session=_session_from_request(
+            allocation.session_request, allocation.occurrence_index
+        ),
+        venue_id=allocation.venue_id,
+        day=allocation.day,
+        start=allocation.start_time,
+        end=allocation.end_time,
+        score=allocation.score,
+        explanation=allocation.explanation,
+    )
+
+
+def active_allocations() -> list[AllocationResult]:
+    """Every placement in the active weekly run, as engine dataclasses."""
+    return [
+        allocation_result(placed)
+        for placed in Allocation.objects.filter(run__is_active=True).select_related(
+            "session_request__course", "venue"
+        )
+    ]
+
+
+def placement_violations(
+    venue: Venue,
+    session: SessionData,
+    day: str,
+    start: int,
+    ignore: Allocation | None = None,
+) -> list[str]:
+    """Plain-English violations for a candidate placement in the active run."""
+    return check_placement(
+        _venue_data(venue),
+        session,
+        day,
+        start,
+        active_allocations(),
+        ignore=allocation_result(ignore) if ignore is not None else None,
+    )
+
+
+def recompute_run_metrics(run: TimetableRun) -> dict:
+    """Recalculate all metrics from stored results; clash count is recomputed."""
+    placed = [
+        allocation_result(item)
+        for item in run.allocations.select_related(
+            "session_request__course", "session_request__course__lecturer", "venue"
+        )
+    ]
+    failed = [
+        UnallocatedResult(
+            _session_from_request(item.session_request, item.occurrence_index),
+            item.reason,
+        )
+        for item in run.unallocated_sessions.select_related("session_request__course")
+    ]
+    venues = [
+        _venue_data(item)
+        for item in Venue.objects.filter(is_active=True).select_related("building")
+    ]
+    run.metrics = compute_metrics(placed, failed, venues, run.runtime_ms)
+    run.save(update_fields=["metrics"])
+    return run.metrics
+
+
+@transaction.atomic
+def apply_manual_edit(
+    allocation: Allocation, venue: Venue, day: str, start: int, admin_user
+) -> Allocation:
+    """Re-check inside a transaction and move one placement if still valid."""
+    allocation = Allocation.objects.select_for_update().select_related(
+        "run", "session_request__course", "venue"
+    ).get(pk=allocation.pk)
+    if not allocation.run.is_active:
+        raise ValueError("Only the active timetable can be edited.")
+
+    session = _session_from_request(allocation.session_request, allocation.occurrence_index)
+    violations = placement_violations(venue, session, day, start, ignore=allocation)
+    if violations:
+        raise PlacementConflict(violations)
+
+    end = start + session.duration_hours
+    allocation.venue = venue
+    allocation.day = day
+    allocation.start_time = start
+    allocation.end_time = end
+    allocation.is_manual = True
+    allocation.edited_by = admin_user
+    allocation.edited_at = timezone.now()
+    allocation.explanation = (
+        f"Manually assigned by {admin_user.username}: {venue.name}, "
+        f"{DAY_LABELS[day]} {start:02d}:00-{end:02d}:00"
+    )
+    try:
+        allocation.save()
+    except IntegrityError as error:
+        raise PlacementConflict([f"{venue.name} is already booked at that time."]) from error
+    recompute_run_metrics(allocation.run)
+    return allocation
 
 
 @transaction.atomic
