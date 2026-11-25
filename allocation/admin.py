@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Allocation, TimetableRun, UnallocatedSession
+from .models import Allocation, BookingRequest, TimetableRun, UnallocatedSession
 
 
 @admin.register(TimetableRun)
@@ -32,3 +32,26 @@ class UnallocatedSessionAdmin(admin.ModelAdmin):
     list_display = ("id", "run", "session_request", "occurrence_index", "reason")
     list_filter = ("run",)
     search_fields = ("session_request__course__code",)
+
+
+@admin.register(BookingRequest)
+class BookingRequestAdmin(admin.ModelAdmin):
+    list_display = (
+        "id",
+        "course",
+        "lecturer",
+        "date",
+        "start_hour",
+        "duration_hours",
+        "status",
+        "venue",
+    )
+    list_filter = ("status", "date", "required_type")
+    search_fields = (
+        "course__code",
+        "course__title",
+        "lecturer__username",
+        "lecturer__first_name",
+        "lecturer__last_name",
+    )
+    readonly_fields = ("created_at", "decided_at")
