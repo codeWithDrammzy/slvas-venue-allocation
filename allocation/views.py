@@ -6,8 +6,9 @@ from hashlib import sha256
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, render
 from django.views import View
 
 from accounts.mixins import AdminRequiredMixin
@@ -15,9 +16,18 @@ from accounts.models import User
 from courses.models import Course
 from venues.models import Venue
 
-from .engine import DAY_END, DAY_START, DAYS, DAY_LABELS
+from .engine import DAY_END, DAY_START, DAYS, DAY_LABELS, suggest_placements
 from .models import Allocation, TimetableRun, UnallocatedSession
-from .services import generate_timetable
+from .services import (
+    PlacementConflict,
+    active_allocations,
+    allocation_result,
+    apply_manual_edit,
+    generate_timetable,
+    placement_violations,
+    session_for_allocation,
+    venue_data,
+)
 
 VIEW_CHOICES = (
     ("venue", "By Venue"),
@@ -86,6 +96,10 @@ def _block(allocation, view):
     )
     return {
         "id": allocation.pk,
+        "venue_id": venue.pk,
+        "day": allocation.day,
+        "start": allocation.start_time,
+        "is_manual": allocation.is_manual,
         "code": course.code,
         "title": course.title,
         "lecturer": _lecturer_label(course.lecturer),
@@ -240,8 +254,127 @@ def timetable_view(request):
                 for hour in range(DAY_START, DAY_END)
             ],
             "unallocated": _unallocated_rows(run, request.user),
+            "edit_venues": [
+                {"id": item.pk, "name": item.name}
+                for item in Venue.objects.filter(is_active=True).order_by("name")
+            ],
+            "edit_days": [
+                {"key": day, "label": DAY_LABELS[day]} for day in DAYS
+            ],
+            "edit_start_hours": list(range(DAY_START, DAY_END)),
         },
     )
+
+
+def _edit_check_context(allocation, venue_id, day, start, violations=None):
+    """Shared context for the live validation fragment and failed saves."""
+    venues = list(Venue.objects.filter(is_active=True).select_related("building"))
+    session = session_for_allocation(allocation)
+    if violations is None:
+        venue = next((item for item in venues if str(item.pk) == str(venue_id)), None)
+        if venue is None or day not in DAYS or not str(start).isdigit():
+            violations = ["Select an active venue, a weekday and a start time."]
+            suggestions = []
+        else:
+            start_int = int(start)
+            violations = placement_violations(
+                venue, session, day, start_int, ignore=allocation
+            )
+            options = suggest_placements(
+                [venue_data(item) for item in venues],
+                session,
+                active_allocations(),
+                limit=5,
+                ignore=allocation_result(allocation),
+            )
+            suggestions = [
+                {
+                    "venue_id": option.venue_id,
+                    "venue_name": option.venue_name,
+                    "day": option.day,
+                    "day_label": DAY_LABELS[option.day],
+                    "start": option.start,
+                    "end": option.end,
+                    "time": f"{option.start:02d}:00-{option.end:02d}:00",
+                    "score": f"{option.score:.2f}",
+                    "explanation": option.explanation,
+                }
+                for option in options
+            ]
+    else:
+        suggestions = []
+    return {
+        "allocation": allocation,
+        "violations": violations,
+        "valid": not violations,
+        "suggestions": suggestions,
+        "days": [{"key": day, "label": DAY_LABELS[day]} for day in DAYS],
+        "start_hours": list(range(DAY_START, DAY_END)),
+        "venues": venues,
+        "day": day,
+        "start": start,
+        "venue_id": venue_id,
+    }
+
+
+@login_required
+def validate_allocation_edit(request, pk):
+    """Read-only live check; lecturers receive HTTP 403."""
+    allocation = get_object_or_404(
+        Allocation.objects.select_related("session_request__course"),
+        pk=pk,
+        run__is_active=True,
+    )
+    if request.user.role != User.Role.ADMIN:
+        raise PermissionDenied("Only admins can edit allocations.")
+    context = _edit_check_context(
+        allocation,
+        request.GET.get("venue", ""),
+        request.GET.get("day", ""),
+        request.GET.get("start", ""),
+    )
+    return render(request, "timetable/edit_check.html", context)
+
+
+class AllocationEditView(AdminRequiredMixin, View):
+    """POST-only save; the engine is re-checked inside a transaction."""
+
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        allocation = get_object_or_404(
+            Allocation.objects.select_related("session_request__course"),
+            pk=pk,
+            run__is_active=True,
+        )
+        venue_id = request.POST.get("venue", "")
+        day = request.POST.get("day", "")
+        start = request.POST.get("start", "")
+        try:
+            venue = Venue.objects.get(pk=int(venue_id), is_active=True)
+            start_int = int(start)
+        except (TypeError, ValueError, Venue.DoesNotExist):
+            context = _edit_check_context(
+                allocation, venue_id, day, start, violations=["Choose an active venue and a valid start time."]
+            )
+            return render(request, "timetable/edit_check.html", context)
+
+        try:
+            updated = apply_manual_edit(allocation, venue, day, start_int, request.user)
+        except (PlacementConflict, ValueError) as error:
+            violations = getattr(error, "violations", [str(error)])
+            messages.error(request, "Allocation was not changed: " + violations[0])
+            context = _edit_check_context(
+                allocation, venue_id, day, start, violations=violations
+            )
+            return render(request, "timetable/edit_check.html", context)
+
+        messages.success(
+            request,
+            f"{updated.session_request.course.code} moved to {venue.name} "
+            f"({DAY_LABELS[updated.day]} {updated.start_time:02d}:00).",
+        )
+        return HttpResponse(status=204, headers={"HX-Trigger": "allocationEdited"})
 
 
 class GenerateTimetableView(AdminRequiredMixin, View):

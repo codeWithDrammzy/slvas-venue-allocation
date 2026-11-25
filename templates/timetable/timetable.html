@@ -124,10 +124,17 @@
             data-expected="{{ block.expected }}"
             data-time="{{ block.day_label }} {{ block.time }}"
             data-score="{{ block.score }}"
-            data-explanation="{{ block.explanation }}">
+            data-explanation="{{ block.explanation }}"
+            data-id="{{ block.id }}"
+            data-venue-id="{{ block.venue_id }}"
+            data-day="{{ block.day }}"
+            data-start="{{ block.start }}"
+            data-end="{{ block.end }}"
+            data-manual="{% if block.is_manual %}true{% else %}false{% endif %}">
       <span class="w-full truncate text-xs font-semibold">{{ block.code }}</span>
       <span class="w-full truncate text-[11px]">{{ block.secondary }}</span>
       <span class="w-full truncate text-[10px] opacity-80">{{ block.time }}</span>
+      {% if block.is_manual %}<span class="absolute right-1 top-1 rounded bg-white/80 px-1 text-[9px] font-semibold uppercase">Manual</span>{% endif %}
     </button>
     {% empty %}
     <p class="col-span-full bg-white p-10 text-center text-sm text-slate-600">
@@ -174,10 +181,18 @@
         class="w-full max-w-lg rounded-lg border border-slate-200 p-6 text-slate-900 shadow-xl backdrop:bg-slate-900/40">
   <div class="flex items-start justify-between gap-4">
     <div>
-      <h2 id="detail-title" class="text-lg font-semibold text-slate-900" data-field="code"></h2>
+      <div class="flex items-center gap-2">
+        <h2 id="detail-title" class="text-lg font-semibold text-slate-900" data-field="code"></h2>
+        <span data-detail-manual hidden class="badge-info uppercase">Manual</span>
+      </div>
       <p class="mt-1 text-sm text-slate-600" data-field="title"></p>
     </div>
-    <button type="button" class="btn-secondary" onclick="this.closest('dialog').close()" aria-label="Close details">Close</button>
+    <div class="flex flex-wrap gap-2">
+      {% if is_admin %}
+      <button type="button" class="btn-primary" data-open-edit>Edit</button>
+      {% endif %}
+      <button type="button" class="btn-secondary" onclick="this.closest('dialog').close()" aria-label="Close details">Close</button>
+    </div>
   </div>
   <dl class="mt-5 grid gap-4 sm:grid-cols-2">
     <div>
@@ -207,22 +222,119 @@
   </div>
 </dialog>
 
+{% if is_admin %}
+<dialog id="allocation-edit" aria-labelledby="edit-title"
+        class="w-full max-w-lg rounded-lg border border-slate-200 p-6 text-slate-900 shadow-xl backdrop:bg-slate-900/40">
+  <form id="allocation-edit-form" onsubmit="return false;"
+        hx-get="{% url 'timetable:validate_edit' 0 %}"
+        hx-trigger="change, input delay:250ms"
+        hx-target="#edit-check" hx-swap="innerHTML"
+        data-validate-url="{% url 'timetable:validate_edit' 0 %}"
+        data-save-url="{% url 'timetable:edit_allocation' 0 %}">
+    <h2 id="edit-title" class="text-lg font-semibold text-slate-900">Edit allocation</h2>
+    <p class="mt-1 text-sm text-slate-600" id="edit-course"></p>
+    <div class="mt-5 grid gap-4 sm:grid-cols-3">
+      <div>
+        <label for="edit-venue" class="form-label">Venue</label>
+        <select id="edit-venue" name="venue" class="form-input mt-1.5">
+          {% for item in edit_venues %}<option value="{{ item.id }}">{{ item.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="edit-day" class="form-label">Day</label>
+        <select id="edit-day" name="day" class="form-input mt-1.5">
+          {% for item in edit_days %}<option value="{{ item.key }}">{{ item.label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="edit-start" class="form-label">Start</label>
+        <select id="edit-start" name="start" class="form-input mt-1.5">
+          {% for hour in edit_start_hours %}<option value="{{ hour }}">{{ hour|stringformat:"02d" }}:00</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <p class="form-help">Duration is fixed by the session: <span id="edit-duration" class="font-medium text-slate-900"></span>. It cannot be changed here.</p>
+    <div id="edit-check" class="mt-5" data-valid="false">Change a field to check this placement.</div>
+    <div class="mt-6 flex flex-wrap justify-end gap-3">
+      <button type="button" class="btn-secondary" onclick="document.getElementById('allocation-edit').close()">Cancel</button>
+      <button type="button" id="edit-save" class="btn-primary" disabled
+              data-save-url="{% url 'timetable:edit_allocation' 0 %}"
+              hx-post="{% url 'timetable:edit_allocation' 0 %}"
+              hx-include="#allocation-edit-form"
+              hx-target="#edit-check" hx-swap="innerHTML">Save</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
+
 <script>
   (function () {
     const modal = document.getElementById('allocation-detail');
     if (!modal) return;
+    let selected = null;
+
     document.addEventListener('click', function (event) {
       const trigger = event.target.closest('[data-detail-open]');
-      if (!trigger) return;
-      ['code', 'title', 'lecturer', 'venue', 'building', 'capacity',
-       'expected', 'time', 'score', 'explanation'].forEach(function (field) {
-        const target = modal.querySelector('[data-field="' + field + '"]');
-        if (target) target.textContent = trigger.dataset[field] || '';
-      });
-      modal.showModal();
+      if (trigger) {
+        selected = trigger;
+        ['code', 'title', 'lecturer', 'venue', 'building', 'capacity',
+         'expected', 'time', 'score', 'explanation'].forEach(function (field) {
+          const target = modal.querySelector('[data-field="' + field + '"]');
+          if (target) target.textContent = trigger.dataset[field] || '';
+        });
+        const badge = modal.querySelector('[data-detail-manual]');
+        if (badge) badge.hidden = trigger.dataset.manual !== 'true';
+        modal.showModal();
+        return;
+      }
+
+      const suggestion = event.target.closest('[data-fill-suggestion]');
+      if (suggestion) {
+        document.getElementById('edit-venue').value = suggestion.dataset.venue;
+        document.getElementById('edit-day').value = suggestion.dataset.day;
+        document.getElementById('edit-start').value = suggestion.dataset.start;
+        htmx.trigger(document.getElementById('allocation-edit-form'), 'change');
+      }
     });
+
     modal.addEventListener('click', function (event) {
       if (event.target === modal) modal.close();
+    });
+
+    const editButton = modal.querySelector('[data-open-edit]');
+    if (editButton) {
+      editButton.addEventListener('click', function () {
+        if (!selected) return;
+        const form = document.getElementById('allocation-edit-form');
+        const save = document.getElementById('edit-save');
+        const pk = selected.dataset.id;
+        form.setAttribute('hx-get', form.dataset.validateUrl.replace('/0/', '/' + pk + '/'));
+        save.setAttribute('hx-post', save.dataset.saveUrl.replace('/0/', '/' + pk + '/'));
+        document.getElementById('edit-course').textContent =
+          selected.dataset.code + ' — ' + selected.dataset.title;
+        document.getElementById('edit-venue').value = selected.dataset.venueId;
+        document.getElementById('edit-day').value = selected.dataset.day;
+        document.getElementById('edit-start').value = selected.dataset.start;
+        document.getElementById('edit-duration').textContent =
+          (Number(selected.dataset.end) - Number(selected.dataset.start)) + ' hour(s)';
+        htmx.process(form);
+        htmx.process(save);
+        modal.close();
+        document.getElementById('allocation-edit').showModal();
+        htmx.trigger(form, 'change');
+      });
+    }
+
+    document.addEventListener('htmx:afterSwap', function (event) {
+      if (!event.detail.target || event.detail.target.id !== 'edit-check') return;
+      const check = document.getElementById('edit-check');
+      document.getElementById('edit-save').disabled = check.dataset.valid !== 'true';
+    });
+
+    document.body.addEventListener('allocationEdited', function () {
+      const edit = document.getElementById('allocation-edit');
+      if (edit) edit.close();
+      window.location.reload();
     });
   })();
 </script>

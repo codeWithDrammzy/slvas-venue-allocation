@@ -69,6 +69,11 @@ def _session_data(session_request: SessionRequest) -> list[SessionData]:
     )
 
 
+def venue_data(venue: Venue) -> VenueData:
+    """Public adapter for views that need engine input for one venue."""
+    return _venue_data(venue)
+
+
 def _session_from_request(session_request: SessionRequest, occurrence_index: int = 0) -> SessionData:
     """Convert one stored session request occurrence into engine input."""
     course = session_request.course
@@ -91,12 +96,17 @@ def _session_from_request(session_request: SessionRequest, occurrence_index: int
     )
 
 
+def session_for_allocation(allocation: Allocation) -> SessionData:
+    """Engine input for one stored placement (its course, duration and index)."""
+    return _session_from_request(
+        allocation.session_request, allocation.occurrence_index
+    )
+
+
 def allocation_result(allocation: Allocation) -> AllocationResult:
     """Convert a stored placement (or its request) to an engine result."""
     return AllocationResult(
-        session=_session_from_request(
-            allocation.session_request, allocation.occurrence_index
-        ),
+        session=session_for_allocation(allocation),
         venue_id=allocation.venue_id,
         day=allocation.day,
         start=allocation.start_time,
