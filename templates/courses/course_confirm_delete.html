@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block title %}Delete course{% endblock %}
+{% block page_title %}Delete course{% endblock %}
+{% block page_subtitle %}
+<p class="mt-1 text-sm text-slate-600">This action cannot be undone.</p>
+{% endblock %}
+
+{% block content %}
+<div class="card max-w-xl p-6">
+  <p class="text-sm leading-relaxed text-slate-600">
+    Delete <span class="font-medium text-slate-900">{{ course.code }} — {{ course.title }}</span> and its session request?
+  </p>
+  <form method="post" class="mt-6">
+    {% csrf_token %}
+    <div class="flex flex-wrap gap-3">
+      <button type="submit" class="btn-danger">Delete course</button>
+      <a href="{% url 'courses:detail' course.pk %}" class="btn-secondary">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

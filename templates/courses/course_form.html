@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block title %}{% if object %}Edit course{% else %}Add course{% endif %}{% endblock %}
+{% block page_title %}{% if object %}Edit course{% else %}Add course{% endif %}{% endblock %}
+{% block page_subtitle %}
+<p class="mt-1 text-sm text-slate-600">Course details and weekly session request are saved together.</p>
+{% endblock %}
+
+{% block content %}
+<div class="card max-w-3xl p-6">
+  {% if form.suitability_warning %}
+  <div class="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-800" role="status">
+    {{ form.suitability_warning }}
+  </div>
+  {% endif %}
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% include "includes/form_fields.html" %}
+    <div class="flex flex-wrap gap-3 border-t border-slate-200 pt-5">
+      <button type="submit" class="btn-primary">Save course</button>
+      <a href="{% url 'courses:list' %}" class="btn-secondary">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

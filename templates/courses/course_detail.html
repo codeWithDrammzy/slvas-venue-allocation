@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+
+{% block title %}{{ course.code }}{% endblock %}
+{% block page_title %}{{ course.code }}{% endblock %}
+{% block page_subtitle %}
+<p class="mt-1 text-sm text-slate-600">{{ course.title }}</p>
+{% endblock %}
+{% block page_actions %}
+<a href="{% url 'courses:list' %}" class="btn-secondary">Back to courses</a>
+{% endblock %}
+
+{% block content %}
+<div class="grid gap-6 lg:grid-cols-2">
+  <section class="card p-6">
+    <h2 class="mb-5 text-lg font-semibold text-slate-900">Course details</h2>
+    <dl class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <dt class="text-xs font-medium uppercase tracking-wide text-slate-600">Code</dt>
+        <dd class="mt-1 text-sm font-medium text-slate-900">{{ course.code }}</dd>
+      </div>
+      <div>
+        <dt class="text-xs font-medium uppercase tracking-wide text-slate-600">Lecturer</dt>
+        <dd class="mt-1 text-sm text-slate-900">{{ course.lecturer.username }}</dd>
+      </div>
+      <div>
+        <dt class="text-xs font-medium uppercase tracking-wide text-slate-600">Expected students</dt>
+        <dd class="mt-1 text-sm text-slate-900">{{ course.expected_students }}</dd>
+      </div>
+      <div>
+        <dt class="text-xs font-medium uppercase tracking-wide text-slate-600">Required venue type</dt>
+        <dd class="mt-1"><span class="badge-info">{{ course.get_required_type_display }}</span></dd>
+      </div>
+      <div class="sm:col-span-2">
+        <dt class="text-xs font-medium uppercase tracking-wide text-slate-600">Required facilities</dt>
+        <dd class="mt-2 flex flex-wrap gap-2">
+          {% for facility in course.required_facilities.all %}
+          <span class="badge-info">{{ facility.name }}</span>
+          {% empty %}
+          <span class="text-sm text-slate-600">None specified</span>
+          {% endfor %}
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="card p-6">
+    <h2 class="mb-5 text-lg font-semibold text-slate-900">Session request</h2>
+    {% if course.session_request %}
+    <dl class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <dt class="text-xs font-medium uppercase tracking-wide text-slate-600">Duration</dt>
+        <dd class="mt-1 text-sm text-slate-900">{{ course.session_request.duration_hours }} hour(s)</dd>
+      </div>
+      <div>
+        <dt class="text-xs font-medium uppercase tracking-wide text-slate-600">Sessions per week</dt>
+        <dd class="mt-1 text-sm text-slate-900">{{ course.session_request.sessions_per_week }}</dd>
+      </div>
+      <div class="sm:col-span-2">
+        <dt class="text-xs font-medium uppercase tracking-wide text-slate-600">Preferred days</dt>
+        <dd class="mt-1 text-sm text-slate-900">
+          {% if course.session_request.preferred_days %}{{ course.session_request.preferred_days }}{% else %}No preference{% endif %}
+        </dd>
+      </div>
+    </dl>
+    {% else %}
+    <div class="rounded-lg border border-dashed border-slate-300 p-8 text-center">
+      <p class="text-sm font-medium text-slate-900">No session request recorded</p>
+      <p class="mt-1 text-sm text-slate-600">Edit the course to add its weekly session details.</p>
+    </div>
+    {% endif %}
+  </section>
+</div>
+
+{% if user.role == 'admin' %}
+<div class="mt-6 flex flex-wrap gap-3">
+  <a href="{% url 'courses:edit' course.pk %}" class="btn-secondary">Edit course</a>
+  <a href="{% url 'courses:delete' course.pk %}" class="btn-danger">Delete course</a>
+</div>
+{% endif %}
+{% endblock %}
