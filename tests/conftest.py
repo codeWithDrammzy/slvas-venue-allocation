@@ -1,0 +1,85 @@
+import pytest
+
+from accounts.models import User
+from courses.models import Course, SessionRequest
+from venues.models import Building, Facility, Venue
+
+
+@pytest.fixture
+def admin_user(db):
+    return User.objects.create_superuser(
+        username="officer",
+        email="officer@example.edu",
+        password="Pass123!",
+    )
+
+
+@pytest.fixture
+def lecturer(db):
+    return User.objects.create_user(
+        username="lecturer_one", password="Pass123!", role=User.Role.LECTURER
+    )
+
+
+@pytest.fixture
+def other_lecturer(db):
+    return User.objects.create_user(
+        username="lecturer_two", password="Pass123!", role=User.Role.LECTURER
+    )
+
+
+@pytest.fixture
+def officer_client(client, admin_user):
+    client.force_login(admin_user)
+    return client
+
+
+@pytest.fixture
+def building(db):
+    return Building.objects.create(name="Main Block")
+
+
+@pytest.fixture
+def facility(db):
+    return Facility.objects.create(name="Projector")
+
+
+@pytest.fixture
+def venue(db, building, facility):
+    venue = Venue.objects.create(
+        name="LT1",
+        building=building,
+        capacity=300,
+        venue_type="lecture_hall",
+    )
+    venue.facilities.add(facility)
+    return venue
+
+
+@pytest.fixture
+def course(db, lecturer):
+    course = Course.objects.create(
+        code="CSC101",
+        title="Introduction to Computing",
+        lecturer=lecturer,
+        expected_students=120,
+        required_type="lecture_hall",
+    )
+    SessionRequest.objects.create(
+        course=course,
+        duration_hours=2,
+        sessions_per_week=2,
+        preferred_days="mon,wed",
+    )
+    return course
+
+
+@pytest.fixture
+def other_course(db, other_lecturer):
+    return Course.objects.create(
+        code="MTH101",
+        title="Calculus",
+        lecturer=other_lecturer,
+        expected_students=80,
+        required_type="seminar_room",
+    )
