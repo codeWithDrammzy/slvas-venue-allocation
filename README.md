@@ -4,7 +4,7 @@
 
 SLVAS allocates lecture venues automatically using explicit rules, detects clashes,
 explains every decision, and reports how well space is used. This repository is being
-built phase by phase according to `AGENTS.md`; **Phase 3 (allocation engine) is complete**.
+built phase by phase according to `AGENTS.md`; **Phase 4 (timetable UI) is complete**.
 
 ## Stack
 
@@ -119,6 +119,31 @@ Room-hour utilisation is identical because both algorithms place the same number
 of booked hours. Seat utilisation and wasted seats are percentages/counts over
 placed sessions, so the unallocatable lab course is excluded from both.
 
+## Using the timetable (Phase 4)
+
+Open <http://127.0.0.1:8000/timetable/> (the **Timetable** sidebar link). If no active
+run exists, admins see a **Generate Timetable** call to action and lecturers see a
+"no timetable generated yet" message.
+
+- **Generate Timetable** (admin only) asks for confirmation, replaces the active run
+  with a new smart run, and reports the metrics in a toast. The same button is on the
+  dashboard. Lecturers receive HTTP 403 from the endpoint.
+- **View tabs** — *By Venue*, *By Lecturer*, *By Course* — each with a selector.
+  The selection is in the URL query string, so views are linkable. Lecturers are
+  locked to their own sessions in every view.
+- **Weekly grid** — Mon–Fri, 08:00–18:00. Blocks span their full duration, are
+  coloured consistently per course, and show the course code, venue or lecturer, and
+  time. Click or focus a block and press Enter for course, lecturer, venue/building,
+  capacity, expected students, time, score and the stored **Why this venue?**
+  explanation. Esc or the backdrop closes the dialog. On tablets the grid scrolls
+  horizontally.
+- **Unallocated sessions** appears below the grid on every view, showing the course,
+  lecturer, student count and reason (admins see all; lecturers only their own).
+- **CSV export**: <http://127.0.0.1:8000/timetable/export.csv> downloads the active
+  run for today's date, with one row per placement. Admins get all rows, lecturers
+  only their own. Cells beginning with `=`, `+`, `-` or `@` are prefixed with `'` to
+  block spreadsheet formula injection.
+
 ## Tests
 
 ```powershell
@@ -127,8 +152,10 @@ placed sessions, so the unallocatable lab course is excluded from both.
 
 `pytest.ini` points pytest-django at `config.settings`. The suite covers the Phase 0
 login/redirect checks, Phase 1 model validation/CRUD/permissions, Phase 2 seed
-idempotency/reset/calibration, and Phase 3 engine tests (no database) plus seeded-data
-integration tests for both algorithms.
+idempotency/reset/calibration, Phase 3 engine tests (no database) plus seeded-data
+integration tests for both algorithms, and Phase 4 timetable pages, role filtering,
+generation, CSV export and empty states. Seeded data and generated runs are shared
+per module to keep the full suite under 60 seconds.
 
 ## Current state
 
@@ -143,8 +170,10 @@ integration tests for both algorithms.
   14 lecturers, 70 courses, two marked hard cases)
 - Pure-Python allocation engine with named hard constraints, weighted scoring,
   explanations, clash checker, metrics and a first-fit baseline; runs persisted via
-  `generate_timetable` service/command (no UI yet)
-- Enabled sidebar links: Dashboard, Venues, Courses. Timetable, Bookings and Settings
+  `generate_timetable` service/command and the **Generate Timetable** UI action
+- Weekly timetable with stable per-course colours, accessible detail dialog,
+  unallocated panel and CSV export (admins see all; lecturers only their own)
+- Enabled sidebar links: Dashboard, Timetable, Venues, Courses. Bookings and Settings
   remain disabled until their phases
 
 ## Layout
@@ -154,9 +183,9 @@ config/       settings, urls
 accounts/     custom user + role
 venues/       Building, Venue, Facility models, forms and screens
 courses/      Course, SessionRequest models, forms and screens
-allocation/   engine.py (pure Python), services.py, run/allocation models, management command
+allocation/   engine.py (pure Python), services.py, run/allocation models, views, urls, command
 dashboard/    metrics and charts (Phase 6)
-templates/    base.html, registration/login.html, venues/, courses/, includes/
+templates/    base.html, registration/login.html, venues/, courses/, timetable/, includes/
 seed/         seed_demo_data management command
 tests/        pytest suite
 ```
