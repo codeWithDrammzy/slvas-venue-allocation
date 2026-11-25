@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     # SLVAS apps
+    'seed.apps.SeedConfig',
     'accounts',
     'venues',
     'courses',
