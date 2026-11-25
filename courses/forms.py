@@ -58,7 +58,14 @@ class CourseForm(StyledFormMixin, forms.ModelForm):
             except (TypeError, ValueError):
                 return None
             required_type = self.data.get("required_type", "")
-            facility_ids = self.data.getlist("required_facilities")
+            if hasattr(self.data, "getlist"):
+                facility_ids = self.data.getlist("required_facilities")
+            else:
+                value = self.data.get("required_facilities", [])
+                if isinstance(value, (list, tuple)):
+                    facility_ids = value
+                else:
+                    facility_ids = [value] if value else []
         elif self.instance.pk:
             expected = self.instance.expected_students
             required_type = self.instance.required_type
@@ -92,9 +99,12 @@ class CourseForm(StyledFormMixin, forms.ModelForm):
     def save(self, commit=True):
         course = super().save(commit=commit)
         if commit:
-            session, _ = SessionRequest.objects.get_or_create(course=course)
-            session.duration_hours = self.cleaned_data["duration_hours"]
-            session.sessions_per_week = self.cleaned_data["sessions_per_week"]
-            session.preferred_days = self.cleaned_data["preferred_days"]
-            session.save()
+            SessionRequest.objects.update_or_create(
+                course=course,
+                defaults={
+                    "duration_hours": self.cleaned_data["duration_hours"],
+                    "sessions_per_week": self.cleaned_data["sessions_per_week"],
+                    "preferred_days": self.cleaned_data["preferred_days"],
+                },
+            )
         return course
