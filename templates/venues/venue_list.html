@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+
+{% block title %}Venues{% endblock %}
+{% block page_title %}Venues{% endblock %}
+{% block page_subtitle %}
+<p class="mt-1 text-sm text-slate-600">Teaching spaces and their availability for allocation.</p>
+{% endblock %}
+{% block page_actions %}
+<div class="flex flex-wrap gap-2">
+  <a href="{% url 'venues:buildings' %}" class="btn-secondary">Buildings</a>
+  <a href="{% url 'venues:facilities' %}" class="btn-secondary">Facilities</a>
+  <a href="{% url 'venues:create' %}" class="btn-primary">Add venue</a>
+</div>
+{% endblock %}
+
+{% block content %}
+<form method="get" class="card mb-6 grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4" role="search">
+  <div>
+    <label for="q" class="form-label">Search</label>
+    <input type="text" id="q" name="q" value="{{ q }}" placeholder="Venue name" class="form-input mt-1.5">
+  </div>
+  <div>
+    <label for="building" class="form-label">Building</label>
+    <select id="building" name="building" class="form-input mt-1.5">
+      <option value="">All buildings</option>
+      {% for option in buildings %}
+      <option value="{{ option.pk }}" {% if building == option.pk|stringformat:'s' %}selected{% endif %}>{{ option.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div>
+    <label for="venue_type" class="form-label">Type</label>
+    <select id="venue_type" name="venue_type" class="form-input mt-1.5">
+      <option value="">All types</option>
+      {% for value, label in venue_types %}
+      <option value="{{ value }}" {% if venue_type == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div>
+    <label for="active" class="form-label">Status</label>
+    <div class="mt-1.5 flex gap-2">
+      <select id="active" name="active" class="form-input">
+        <option value="">Any status</option>
+        <option value="1" {% if active == '1' %}selected{% endif %}>Active</option>
+        <option value="0" {% if active == '0' %}selected{% endif %}>Inactive</option>
+      </select>
+      <button type="submit" class="btn-primary shrink-0">Filter</button>
+      <a href="{% url 'venues:list' %}" class="btn-secondary shrink-0">Clear</a>
+    </div>
+  </div>
+</form>
+
+{% if venues %}
+<div class="card max-h-[34rem] overflow-auto">
+  <table class="w-full border-collapse">
+    <thead class="sticky top-0 z-10">
+      <tr>
+        <th scope="col" class="table-th">Venue</th>
+        <th scope="col" class="table-th">Building</th>
+        <th scope="col" class="table-th">Capacity</th>
+        <th scope="col" class="table-th">Type</th>
+        <th scope="col" class="table-th">Status</th>
+        <th scope="col" class="table-th">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for venue in venues %}
+      <tr class="border-t border-slate-200 hover:bg-slate-50">
+        <td class="table-td"><span class="font-medium text-slate-900">{{ venue.name }}</span></td>
+        <td class="table-td">{{ venue.building.name }}</td>
+        <td class="table-td">{{ venue.capacity }}</td>
+        <td class="table-td"><span class="badge-info">{{ venue.get_venue_type_display }}</span></td>
+        <td class="table-td">
+          {% if venue.is_active %}<span class="badge-active">Active</span>{% else %}<span class="badge-inactive">Inactive</span>{% endif %}
+        </td>
+        <td class="table-td">
+          <div class="flex flex-wrap items-center gap-3">
+            <a href="{% url 'venues:edit' venue.pk %}" class="font-medium text-primary hover:underline">Edit</a>
+            <form method="post" action="{% url 'venues:toggle' venue.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="font-medium text-primary hover:underline">
+                {% if venue.is_active %}Deactivate{% else %}Reactivate{% endif %}
+              </button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "includes/pagination.html" %}
+{% else %}
+<div class="card p-12 text-center">
+  <h2 class="text-lg font-semibold text-slate-900">{% if q or building or venue_type or active %}No venues match your filters{% else %}No venues yet{% endif %}</h2>
+  <p class="mx-auto mt-2 max-w-md text-sm leading-relaxed text-slate-600">
+    {% if q or building or venue_type or active %}
+    Try a different search or clear the filters to see all venues.
+    {% else %}
+    Add a building and any facilities first, then create your first venue.
+    {% endif %}
+  </p>
+  <a href="{% if q or building or venue_type or active %}{% url 'venues:list' %}{% else %}{% url 'venues:create' %}{% endif %}" class="btn-primary mt-6">
+    {% if q or building or venue_type or active %}Clear filters{% else %}Add venue{% endif %}
+  </a>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{% block title %}Edit {{ singular }}{% endblock %}
+{% block page_title %}Edit {{ singular }}{% endblock %}
+{% block page_subtitle %}
+<p class="mt-1 text-sm text-slate-600">Rename this {{ singular }} without affecting existing venues or courses.</p>
+{% endblock %}
+
+{% block content %}
+<div class="card max-w-xl p-6">
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% include "includes/form_fields.html" %}
+    <div class="flex flex-wrap gap-3 border-t border-slate-200 pt-5">
+      <button type="submit" class="btn-primary">Save changes</button>
+      <a href="{{ cancel_url }}" class="btn-secondary">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
