@@ -1,8 +1,29 @@
+from io import StringIO
+from types import SimpleNamespace
+
 import pytest
+from django.core.management import call_command
+from django.db import transaction
+from django.test import override_settings
 
 from accounts.models import User
 from courses.models import Course, SessionRequest
 from venues.models import Building, Facility, Venue
+
+
+@pytest.fixture(scope="module")
+def seeded_module(django_db_setup, django_db_blocker):
+    """Seed the test DB once per module; the outer transaction undoes it all."""
+    # MD5 hashing is test-only: 14 PBKDF2 password hashes dominate seed time.
+    with django_db_blocker.unblock(), override_settings(
+        PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"]
+    ):
+        with transaction.atomic():
+            output = StringIO()
+            call_command("seed_demo_data", stdout=output, verbosity=0)
+            yield SimpleNamespace(seed_output=output.getvalue())
+            # Roll back the module-level seed so other test modules stay isolated.
+            transaction.set_rollback(True)
 
 
 @pytest.fixture

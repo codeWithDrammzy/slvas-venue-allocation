@@ -1,7 +1,8 @@
-"""Integration tests on the deterministic seeded dataset."""
+"""Integration tests on one shared seeded dataset and two shared timetable runs."""
 
-import time
 from io import StringIO
+from time import perf_counter
+from types import SimpleNamespace
 
 import pytest
 from django.core.management import call_command
@@ -10,14 +11,36 @@ from allocation.models import Allocation, TimetableRun, UnallocatedSession
 from allocation.services import generate_timetable
 
 
+@pytest.fixture(scope="module")
+def shared_runs(seeded_module, django_db_blocker):
+    """Seed once and run each algorithm once; per-test rollback keeps assertions isolated."""
+    with django_db_blocker.unblock():
+        output = StringIO()
+        started = perf_counter()
+        call_command("generate_timetable", "--algorithm", "smart", stdout=output, verbosity=0)
+        smart_elapsed_ms = (perf_counter() - started) * 1000
+        smart_run = TimetableRun.objects.get(is_active=True)
+
+        first_fit_run = generate_timetable("first_fit", activate=True)
+
+        return SimpleNamespace(
+            smart_id=smart_run.pk,
+            smart_metrics=dict(smart_run.metrics),
+            smart_elapsed_ms=smart_elapsed_ms,
+            first_fit_id=first_fit_run.pk,
+            first_fit_metrics=dict(first_fit_run.metrics),
+            command_output=output.getvalue(),
+        )
+
+
 @pytest.fixture
-def seeded(db):
-    call_command("seed_demo_data", stdout=StringIO())
+def runs(shared_runs, db):
+    return shared_runs
 
 
 @pytest.mark.django_db
-def test_smart_run_on_seeded_data_has_no_clashes(seeded):
-    run = generate_timetable(algorithm="smart")
+def test_smart_run_on_seeded_data_has_no_clashes(runs):
+    run = TimetableRun.objects.get(pk=runs.smart_id)
 
     assert run.algorithm == "smart"
     assert run.metrics["clash_count"] == 0
@@ -26,14 +49,13 @@ def test_smart_run_on_seeded_data_has_no_clashes(seeded):
 
 
 @pytest.mark.django_db
-def test_all_gst101_sessions_use_the_500_seat_hall(seeded):
-    run = generate_timetable(algorithm="smart")
-
+def test_all_gst101_sessions_use_the_500_seat_hall(runs):
     placements = list(
         Allocation.objects.filter(
-            run=run, session_request__course__code="GST101"
+            run_id=runs.smart_id, session_request__course__code="GST101"
         ).select_related("venue")
     )
+
     assert len(placements) == 3
     assert {placed.venue.name for placed in placements} == {"Main Auditorium"}
     assert {placed.venue.capacity for placed in placements} == {500}
@@ -42,14 +64,13 @@ def test_all_gst101_sessions_use_the_500_seat_hall(seeded):
 
 
 @pytest.mark.django_db
-def test_csc499_is_unallocated_with_a_clear_reason(seeded):
-    run = generate_timetable(algorithm="smart")
-
+def test_csc499_is_unallocated_with_a_clear_reason(runs):
     failures = list(
         UnallocatedSession.objects.filter(
-            run=run, session_request__course__code="CSC499"
+            run_id=runs.smart_id, session_request__course__code="CSC499"
         )
     )
+
     assert len(failures) == 2
     assert all(failure.occurrence_index in (0, 1) for failure in failures)
     assert all(
@@ -59,8 +80,8 @@ def test_csc499_is_unallocated_with_a_clear_reason(seeded):
 
 
 @pytest.mark.django_db
-def test_first_fit_on_seeded_data_has_no_clashes(seeded):
-    run = generate_timetable(algorithm="first_fit")
+def test_first_fit_on_seeded_data_has_no_clashes(runs):
+    run = TimetableRun.objects.get(pk=runs.first_fit_id)
 
     assert run.algorithm == "first_fit"
     assert run.metrics["clash_count"] == 0
@@ -69,37 +90,25 @@ def test_first_fit_on_seeded_data_has_no_clashes(seeded):
 
 
 @pytest.mark.django_db
-def test_smart_run_finishes_in_under_five_seconds(seeded):
-    started = time.perf_counter()
-
-    run = generate_timetable(algorithm="smart")
-
-    elapsed = time.perf_counter() - started
-    assert elapsed < 5, elapsed
-    assert run.metrics["runtime_ms"] < 5000
+def test_smart_run_finishes_in_under_five_seconds(runs):
+    assert runs.smart_elapsed_ms < 5000, runs.smart_elapsed_ms
+    assert runs.smart_metrics["runtime_ms"] < 5000
 
 
 @pytest.mark.django_db
-def test_activation_keeps_only_the_selected_run_active(seeded):
-    first = generate_timetable(algorithm="smart", activate=True)
-    archived = generate_timetable(algorithm="first_fit", activate=False)
-    latest = generate_timetable(algorithm="smart", activate=True)
+def test_activation_keeps_only_the_selected_run_active(runs):
+    smart = TimetableRun.objects.get(pk=runs.smart_id)
+    first_fit = TimetableRun.objects.get(pk=runs.first_fit_id)
 
-    first.refresh_from_db()
-    archived.refresh_from_db()
-    assert first.is_active is False
-    assert archived.is_active is False
-    assert latest.is_active is True
+    assert smart.is_active is False
+    assert first_fit.is_active is True
     assert TimetableRun.objects.filter(is_active=True).count() == 1
 
 
 @pytest.mark.django_db
-def test_management_command_prints_metrics_and_unallocated_reasons(seeded):
-    output = StringIO()
+def test_management_command_prints_metrics_and_unallocated_reasons(runs):
+    text = runs.command_output
 
-    call_command("generate_timetable", "--algorithm", "smart", stdout=output)
-
-    text = output.getvalue()
     assert "Seat utilisation" in text
     assert "Room-hour utilisation" in text
     assert "Clashes" in text

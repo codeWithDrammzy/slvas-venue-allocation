@@ -1,4 +1,5 @@
 from io import StringIO
+from types import SimpleNamespace
 
 import pytest
 from django.core.management import call_command
@@ -17,8 +18,8 @@ from venues.models import Building, Facility, Venue
 
 
 @pytest.fixture
-def seeded(db):
-    call_command("seed_demo_data", stdout=StringIO())
+def seeded(seeded_module, db):
+    return seeded_module
 
 
 def _counts():
@@ -31,26 +32,20 @@ def _counts():
     )
 
 
-def _has_suitable_venue(course):
+def _has_suitable_venue(course, venues):
     required = set(course.required_facilities.values_list("name", flat=True))
-    candidates = Venue.objects.filter(
-        is_active=True,
-        capacity__gte=course.expected_students,
-        venue_type=course.required_type,
-    )
     return any(
-        required.issubset(set(venue.facilities.values_list("name", flat=True)))
-        for venue in candidates
+        venue.capacity >= course.expected_students
+        and venue.venue_type == course.required_type
+        and required.issubset(venue.facility_names)
+        for venue in venues
     )
 
 
 @pytest.mark.django_db
-def test_command_runs_and_prints_summary():
-    output = StringIO()
+def test_command_runs_and_prints_summary(seeded):
+    text = seeded.seed_output
 
-    call_command("seed_demo_data", stdout=output)
-
-    text = output.getvalue()
     assert "Demand ratio" in text
     assert LECTURER_PASSWORD in text
     assert HARD_A_CODE in text and HARD_B_CODE in text
@@ -58,8 +53,7 @@ def test_command_runs_and_prints_summary():
 
 
 @pytest.mark.django_db
-def test_running_twice_gives_identical_counts():
-    call_command("seed_demo_data", stdout=StringIO())
+def test_running_twice_gives_identical_counts(seeded):
     first = _counts()
 
     call_command("seed_demo_data", stdout=StringIO())
@@ -68,11 +62,10 @@ def test_running_twice_gives_identical_counts():
 
 
 @pytest.mark.django_db
-def test_reset_recreates_cleanly_without_deleting_admin():
+def test_reset_recreates_cleanly_without_deleting_admin(seeded):
     admin = User.objects.create_superuser(
         username="officer", email="officer@example.edu", password="Pass123!"
     )
-    call_command("seed_demo_data", stdout=StringIO())
     expected = _counts()
 
     call_command("seed_demo_data", "--reset", stdout=StringIO())
@@ -91,7 +84,10 @@ def test_seed_lecturers_have_role_and_password(seeded):
 
 @pytest.mark.django_db
 def test_all_courses_have_valid_fields(seeded):
-    for course in Course.objects.all():
+    courses = Course.objects.select_related("lecturer", "session_request").prefetch_related(
+        "required_facilities"
+    )
+    for course in courses:
         course.full_clean()
         assert course.expected_students >= 25
         assert course.lecturer.role == User.Role.LECTURER
@@ -135,8 +131,18 @@ def test_exactly_two_deliberate_hard_cases(seeded):
     assert impossible_lab.required_type == "lab"
     assert impossible_lab.expected_students == 150
 
+    venues = [
+        SimpleNamespace(
+            capacity=venue.capacity,
+            venue_type=venue.venue_type,
+            facility_names=set(venue.facilities.values_list("name", flat=True)),
+        )
+        for venue in Venue.objects.filter(is_active=True).prefetch_related("facilities")
+    ]
     infeasible = {
-        course.code for course in Course.objects.all() if not _has_suitable_venue(course)
+        course.code
+        for course in Course.objects.all()
+        if not _has_suitable_venue(course, venues)
     }
     assert infeasible == {HARD_B_CODE}
 
