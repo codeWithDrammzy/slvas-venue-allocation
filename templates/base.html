@@ -43,28 +43,6 @@
   </script>
   <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
 
-  <style type="text/tailwindcss">
-  @layer components {
-    .form-label { @apply block text-sm font-medium text-slate-900; }
-    .form-input { @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900; }
-    .form-checkbox { @apply h-4 w-4 rounded border-slate-300; }
-    .form-checkbox-list li { @apply flex items-center gap-2 py-1 text-sm text-slate-600; }
-    .form-checkbox-list input { @apply h-4 w-4 rounded border-slate-300; }
-    .form-help { @apply mt-1.5 text-xs leading-relaxed text-slate-600; }
-    .form-error { @apply mt-1.5 text-xs text-danger; }
-    .btn-primary { @apply inline-flex items-center justify-center rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white; }
-    .btn-secondary { @apply inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700; }
-    .btn-danger { @apply inline-flex items-center justify-center rounded-lg bg-danger px-4 py-2.5 text-sm font-semibold text-white; }
-    .badge-active { @apply inline-flex items-center rounded-full bg-green-50 px-2.5 py-1 text-xs font-medium text-green-800; }
-    .badge-inactive { @apply inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600; }
-    .badge-info { @apply inline-flex items-center rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-800; }
-    .badge-warning { @apply inline-flex items-center rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800; }
-    .badge-danger { @apply inline-flex items-center rounded-full bg-red-50 px-2.5 py-1 text-xs font-medium text-red-800; }
-    .card { @apply rounded-xl border border-slate-200 bg-white shadow-sm; }
-    .table-th { @apply sticky top-0 bg-slate-50 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600; }
-    .table-td { @apply px-4 py-3 text-sm text-slate-600; }
-  }
-  </style>
   {% block extra_head %}{% endblock %}
 </head>
 <body hx-indicator="#global-indicator"

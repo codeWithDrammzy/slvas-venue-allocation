@@ -41,12 +41,12 @@ input[type='submit'].is-working {
   }
 
   .print-full .card,
-  .print-full [class*='overflow-x-auto'] {
+  .print-full .grid-scroll {
     overflow: visible !important;
     box-shadow: none !important;
   }
 
-  .print-full .min-w-\[980px\] {
+  .print-full .timetable-grid {
     min-width: 0 !important;
     width: 100% !important;
   }

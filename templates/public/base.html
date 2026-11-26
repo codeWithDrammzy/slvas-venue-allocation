@@ -10,22 +10,6 @@
   <link rel="stylesheet" href="{% static 'css/components.css' %}">
   <link rel="stylesheet" href="{% static 'vendor/fonts/public-sans.css' %}">
   <script src="{% static 'vendor/tailwind-play-cdn.js' %}"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          colors: {
-            primary: '#2B4FD8', 'primary-hover': '#2342B8', 'primary-soft': '#EAEFFD',
-            'primary-dark': '#1B2B4D', accent: '#2B4FD8', success: '#17784A',
-            warning: '#A15C07', danger: '#B42318', canvas: '#F4F6FA',
-            page: '#F4F6FA', card: '#FFFFFF', line: '#E2E7EF',
-            ink900: '#0E1A33', ink700: '#1B2B4D', muted: '#55627A', teal: '#0E8A8A',
-          },
-          fontFamily: { sans: ['Public Sans', 'ui-sans-serif', 'system-ui', 'sans-serif'] },
-        },
-      },
-    };
-  </script>
   {% block extra_head %}{% endblock %}
 </head>
 <body>
