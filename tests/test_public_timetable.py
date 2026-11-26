@@ -32,11 +32,6 @@ FORBIDDEN_TERMS = (
 )
 
 
-@pytest.fixture
-def shared(generated_runs, db):
-    return generated_runs
-
-
 def _urls(course_id, venue_id, monday):
     base = reverse("public_timetable")
     week = monday.isoformat()

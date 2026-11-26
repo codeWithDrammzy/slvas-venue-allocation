@@ -37,6 +37,12 @@ def generated_runs(seeded_module, django_db_blocker):
 
 
 @pytest.fixture
+def shared(generated_runs, db):
+    """Alias used by UI tests that need one smart and one first-fit run."""
+    return generated_runs
+
+
+@pytest.fixture
 def admin_user(db):
     return User.objects.create_superuser(
         username="officer",
