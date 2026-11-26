@@ -3,12 +3,12 @@
 {% block title %}Timetable{% endblock %}
 {% block page_title %}Timetable{% endblock %}
 {% block page_subtitle %}
-<p class="mt-1 text-sm text-slate-600">Weekly teaching schedule for the active generated run.</p>
+<p>Weekly teaching schedule for the active generated run.</p>
 {% endblock %}
 {% block page_actions %}
 {% if run %}
 <div class="flex flex-wrap gap-2">
-  <a href="{% url 'timetable:export' %}" class="btn-secondary">Export CSV</a>
+  <a href="{% url 'timetable:export' %}" class="btn btn-secondary">Export CSV</a>
   {% include "timetable/generate_controls.html" %}
 </div>
 {% endif %}
@@ -16,220 +16,212 @@
 
 {% block content %}
 {% if not run %}
-<div class="card p-12 text-center">
-  <h2 class="text-lg font-semibold text-slate-900">
-    {% if is_admin %}No timetable generated yet{% else %}No timetable has been generated yet{% endif %}
-  </h2>
-  <p class="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-slate-600">
+<div class="card">
+  <div class="empty-state">
+    <span class="empty-state-icon" aria-hidden="true">
+      <svg class="icon icon-lg"><use href="#icon-calendar"></use></svg>
+    </span>
+    <h2 class="empty-state-title">
+      {% if is_admin %}No timetable generated yet{% else %}No timetable has been generated yet{% endif %}
+    </h2>
+    <p class="empty-state-text">
+      {% if is_admin %}
+      Add venues and courses, then generate the timetable to see the weekly grid and clash report.
+      {% else %}
+      Contact the timetable officer once the semester schedule has been generated.
+      {% endif %}
+    </p>
     {% if is_admin %}
-    Add venues and courses, then generate the timetable to see the weekly grid and clash report.
-    {% else %}
-    Contact the timetable officer once the semester schedule has been generated.
+    <div class="empty-state-actions">{% include "timetable/generate_controls.html" %}</div>
     {% endif %}
-  </p>
-  {% if is_admin %}
-  <div class="mt-6 flex justify-center">
-    {% include "timetable/generate_controls.html" %}
   </div>
-  {% endif %}
 </div>
 {% else %}
 
-<section aria-labelledby="run-heading" class="card mb-6 p-5">
-  <div class="flex flex-wrap items-start justify-between gap-4">
+<section class="card mb-6 p-0" aria-labelledby="week-heading">
+  <div class="tt-toolbar">
     <div>
-      <h2 id="run-heading" class="text-lg font-semibold text-slate-900">Active run</h2>
-      <p class="mt-1 text-sm text-slate-600">
-        {{ run.get_algorithm_display }} &middot; generated {{ run.created_at|date:"d M Y H:i" }}
+      <h2 id="week-heading" class="section-title">Week of {{ week_start|date:"d M Y" }}</h2>
+      <p class="section-subtitle">
+        Regular sessions repeat every week. Extra classes appear only in their own week.
+        {% if is_current_week %}<span class="badge badge-info ml-2">Current week</span>{% endif %}
       </p>
     </div>
-    <dl class="grid w-full grid-cols-2 gap-4 sm:w-auto sm:grid-cols-4">
-      <div>
-        <dt class="text-xs font-medium uppercase tracking-wide text-slate-600">Allocated</dt>
-        <dd class="mt-1 text-lg font-semibold text-slate-900">{{ metrics.allocated_count }}</dd>
-      </div>
-      <div>
-        <dt class="text-xs font-medium uppercase tracking-wide text-slate-600">Unallocated</dt>
-        <dd class="mt-1 text-lg font-semibold text-slate-900">{{ metrics.unallocated_count }}</dd>
-      </div>
-      <div>
-        <dt class="text-xs font-medium uppercase tracking-wide text-slate-600">Clashes</dt>
-        <dd class="mt-1 text-lg font-semibold text-slate-900">{{ metrics.clash_count }}</dd>
-      </div>
-      <div>
-        <dt class="text-xs font-medium uppercase tracking-wide text-slate-600">Seat utilisation</dt>
-        <dd class="mt-1 text-lg font-semibold text-slate-900">{{ metrics.seat_utilisation|floatformat:1 }}%</dd>
-      </div>
-    </dl>
+    <nav class="week-stepper" aria-label="Week navigation">
+      <a href="{{ week_prev_url }}" class="btn btn-icon" aria-label="Previous week">
+        <svg class="icon" aria-hidden="true"><use href="#icon-chevron-left"></use></svg>
+      </a>
+      <a href="{{ week_today_url }}" class="btn btn-secondary">This week</a>
+      <a href="{{ week_next_url }}" class="btn btn-icon" aria-label="Next week">
+        <svg class="icon" aria-hidden="true"><use href="#icon-chevron-right"></use></svg>
+      </a>
+    </nav>
+  </div>
+
+  <div class="run-summary" aria-label="Run summary">
+    <span>Run: <strong>{{ run.get_algorithm_display }}</strong></span>
+    <span>Generated: <strong>{{ run.created_at|date:"d M Y H:i" }}</strong></span>
+    <span>Allocated: <strong class="num">{{ metrics.allocated_count }}</strong></span>
+    <span>Unallocated: <strong class="num">{{ metrics.unallocated_count }}</strong></span>
+    <span>Clashes: <strong class="num">{{ metrics.clash_count }}</strong></span>
+    <span>Seat utilisation: <strong class="num">{{ metrics.seat_utilisation|floatformat:1 }}%</strong></span>
+  </div>
+
+  <div class="px-5 py-3">
+    <h2 class="sr-only">Timetable view</h2>
+    <nav class="segmented" aria-label="Timetable views">
+      {% for tab in tabs %}
+      <a href="{{ tab.url }}" aria-current="{% if tab.active %}page{% else %}false{% endif %}">{{ tab.label }}</a>
+      {% endfor %}
+    </nav>
   </div>
 </section>
 
-<section aria-labelledby="week-heading" class="card mb-6 flex flex-wrap items-center justify-between gap-4 p-5">
-  <div>
-    <h2 id="week-heading" class="text-base font-semibold text-slate-900">Week of {{ week_start|date:"d M Y" }}</h2>
-    <p class="mt-1 text-sm text-slate-600">
-      Regular sessions repeat every week. Extra classes appear only in their own week.
-      {% if is_current_week %}<span class="badge-active ml-2">Current week</span>{% endif %}
-    </p>
+{% if options %}
+<form method="get" class="card mt-4 flex flex-wrap items-end gap-4 p-5" role="search">
+  <input type="hidden" name="view" value="{{ view }}">
+  <input type="hidden" name="week" value="{{ week_start|date:'Y-m-d' }}">
+  <div class="min-w-[16rem] flex-1">
+    <label class="form-label" for="timetable-selection">Select {{ view }}</label>
+    <select id="timetable-selection" name="{{ selection_param }}" class="form-select"
+            onchange="this.form.submit()">
+      {% for option in options %}
+      <option value="{{ option.id }}" {% if option.id == selected %}selected{% endif %}>{{ option.label }}</option>
+      {% endfor %}
+    </select>
   </div>
-  <nav class="flex flex-wrap gap-2" aria-label="Week navigation">
-    <a href="{{ week_prev_url }}" class="btn-secondary">Previous week</a>
-    <a href="{{ week_today_url }}" class="btn-secondary">This week</a>
-    <a href="{{ week_next_url }}" class="btn-secondary">Next week</a>
-  </nav>
-</section>
+  <button type="submit" class="btn btn-secondary">View</button>
+</form>
+{% endif %}
 
-<section aria-labelledby="view-heading" class="mb-6">
-  <h2 id="view-heading" class="sr-only">Timetable view</h2>
-  <nav class="flex flex-wrap gap-2 border-b border-slate-200" aria-label="Timetable views">
-    {% for tab in tabs %}
-    <a href="{{ tab.url }}" aria-current="{% if tab.active %}page{% else %}false{% endif %}"
-       class="rounded-t-lg border-b-2 px-4 py-2.5 text-sm font-medium {% if tab.active %}border-accent text-primary{% else %}border-transparent text-slate-600 hover:text-slate-900{% endif %}">
-      {{ tab.label }}
-    </a>
-    {% endfor %}
-  </nav>
+<div class="card mt-6 overflow-hidden p-0">
+  {% include "timetable/_week_grid.html" %}
+  <div class="tt-legend" aria-label="Grid legend">
+    <span class="tt-legend-item"><span class="tt-legend-swatch" aria-hidden="true"></span> Scheduled session</span>
+    <span class="tt-legend-item"><span class="tt-legend-swatch tt-legend-swatch--manual" aria-hidden="true"></span> Manually edited</span>
+    <span class="tt-legend-item"><span class="tt-legend-swatch tt-legend-swatch--extra" aria-hidden="true"></span> Extra class</span>
+    <span class="tt-legend-item"><span class="tt-legend-swatch tt-legend-swatch--conflict" aria-hidden="true"></span> Clash</span>
+  </div>
+</div>
 
-  {% if options %}
-  <form method="get" class="card mt-4 flex flex-wrap items-end gap-4 p-5" role="search">
-    <input type="hidden" name="view" value="{{ view }}">
-    <input type="hidden" name="week" value="{{ week_start|date:'Y-m-d' }}">
-    <div class="min-w-[16rem] flex-1">
-      <label for="timetable-selection" class="form-label">Select {{ view }}</label>
-      <select id="timetable-selection" name="{{ selection_param }}" class="form-input mt-1.5"
-              onchange="this.form.submit()">
-        {% for option in options %}
-        <option value="{{ option.id }}" {% if option.id == selected %}selected{% endif %}>{{ option.label }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    <button type="submit" class="btn-secondary">View</button>
-  </form>
-  {% endif %}
-</section>
-
-{% include "timetable/_week_grid.html" %}
-
-<section aria-labelledby="unallocated-heading" class="card mt-6 overflow-hidden">
-  <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
-    <h2 id="unallocated-heading" class="text-lg font-semibold text-slate-900">Unallocated sessions</h2>
-    <span class="badge-warning">{{ unallocated|length }} need attention</span>
+<section aria-labelledby="unallocated-heading" class="card mt-6 overflow-hidden p-0">
+  <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+    <h2 id="unallocated-heading" class="section-title">Unallocated sessions</h2>
+    <span class="badge badge-warning">{{ unallocated|length }} need attention</span>
   </div>
   {% if unallocated %}
-  <div class="max-h-96 overflow-auto">
-    <table class="w-full border-collapse">
-      <thead class="sticky top-0 z-10">
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
         <tr>
-          <th scope="col" class="table-th">Course</th>
-          <th scope="col" class="table-th">Lecturer</th>
-          <th scope="col" class="table-th">Students</th>
-          <th scope="col" class="table-th">Reason</th>
+          <th scope="col">Course</th>
+          <th scope="col">Lecturer</th>
+          <th scope="col">Students</th>
+          <th scope="col">Reason</th>
         </tr>
       </thead>
       <tbody>
         {% for row in unallocated %}
-        <tr class="border-t border-slate-200">
-          <td class="table-td"><span class="font-medium text-slate-900">{{ row.code }}</span><br>{{ row.title }}</td>
-          <td class="table-td">{{ row.lecturer }}</td>
-          <td class="table-td">{{ row.students }}</td>
-          <td class="table-td"><span class="badge-warning">Unallocated</span> {{ row.reason }}</td>
+        <tr>
+          <td><strong>{{ row.code }}</strong><br>{{ row.title }}</td>
+          <td>{{ row.lecturer }}</td>
+          <td class="numeric">{{ row.students }}</td>
+          <td><span class="badge badge-warning">Unallocated</span> {{ row.reason }}</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
   {% else %}
-  <p class="p-8 text-center text-sm text-slate-600">No unallocated sessions for this run.</p>
+  <div class="empty-state">
+    <p class="empty-state-text">No unallocated sessions for this run.</p>
+  </div>
   {% endif %}
 </section>
 
-<dialog id="allocation-detail" aria-labelledby="detail-title"
-        class="w-full max-w-lg rounded-lg border border-slate-200 p-6 text-slate-900 shadow-xl backdrop:bg-slate-900/40">
-  <div class="flex items-start justify-between gap-4">
+<dialog id="allocation-detail" aria-labelledby="detail-title">
+  <div class="dialog-header">
     <div>
-      <div class="flex items-center gap-2">
-        <h2 id="detail-title" class="text-lg font-semibold text-slate-900" data-field="code"></h2>
-        <span data-detail-manual hidden class="badge-info uppercase">Manual</span>
-        <span data-detail-booking hidden class="badge-warning uppercase">Extra class</span>
-        <span data-detail-conflict hidden class="badge-danger">Conflicts with timetable</span>
+      <div class="flex flex-wrap items-center gap-2">
+        <h2 id="detail-title" class="section-title" data-field="code"></h2>
+        <span data-detail-manual hidden class="badge badge-info">Manual</span>
+        <span data-detail-booking hidden class="badge badge-warning">Extra class</span>
+        <span data-detail-conflict hidden class="badge badge-danger">Conflicts with timetable</span>
       </div>
-      <p class="mt-1 text-sm text-slate-600" data-field="title"></p>
+      <p class="section-subtitle" data-field="title"></p>
     </div>
-    <div class="flex flex-wrap gap-2">
-      {% if is_admin %}
-      <button type="button" class="btn-primary" data-open-edit>Edit</button>
-      {% endif %}
-      <button type="button" class="btn-secondary" onclick="this.closest('dialog').close()" aria-label="Close details">Close</button>
-    </div>
+    {% if is_admin %}
+    <button type="button" class="btn btn-primary" data-open-edit>Edit</button>
+    {% endif %}
   </div>
-  <dl class="mt-5 grid gap-4 sm:grid-cols-2">
-    <div data-booking-detail hidden>
-      <dt class="text-xs font-medium uppercase tracking-wide text-slate-600">Date</dt>
-      <dd class="mt-1 text-sm text-slate-900" data-field="date"></dd>
-    </div>
-    <div>
-      <dt class="text-xs font-medium uppercase tracking-wide text-slate-600">Lecturer</dt>
-      <dd class="mt-1 text-sm text-slate-900" data-field="lecturer"></dd>
-    </div>
-    <div>
-      <dt class="text-xs font-medium uppercase tracking-wide text-slate-600">Time</dt>
-      <dd class="mt-1 text-sm text-slate-900" data-field="time"></dd>
-    </div>
-    <div>
-      <dt class="text-xs font-medium uppercase tracking-wide text-slate-600">Venue</dt>
-      <dd class="mt-1 text-sm text-slate-900"><span data-field="venue"></span> &middot; <span data-field="building"></span> (cap <span data-field="capacity"></span>)</dd>
-    </div>
-    <div>
-      <dt class="text-xs font-medium uppercase tracking-wide text-slate-600">Students</dt>
-      <dd class="mt-1 text-sm text-slate-900" data-field="expected"></dd>
-    </div>
-    <div>
-      <dt class="text-xs font-medium uppercase tracking-wide text-slate-600">Score</dt>
-      <dd class="mt-1 text-sm text-slate-900" data-field="score"></dd>
-    </div>
-  </dl>
-  <div class="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-4">
-    <h3 class="text-sm font-semibold text-slate-900">Why this venue?</h3>
-    <p class="mt-2 text-sm leading-relaxed text-slate-600" data-field="explanation"></p>
+  <div class="dialog-body">
+    <section class="dialog-section">
+      <h3>Session</h3>
+      <dl class="form-grid">
+        <div><dt class="kpi-label">Lecturer</dt><dd data-field="lecturer"></dd></div>
+        <div><dt class="kpi-label">Students</dt><dd class="num" data-field="expected"></dd></div>
+        <div data-booking-detail hidden><dt class="kpi-label">Date</dt><dd class="num" data-field="date"></dd></div>
+      </dl>
+    </section>
+    <section class="dialog-section">
+      <h3>Placement</h3>
+      <dl class="form-grid">
+        <div><dt class="kpi-label">Time</dt><dd class="num" data-field="time"></dd></div>
+        <div><dt class="kpi-label">Venue</dt><dd><span data-field="venue"></span> · <span data-field="building"></span> (capacity <span class="num" data-field="capacity"></span>)</dd></div>
+        <div><dt class="kpi-label">Score</dt><dd class="num" data-field="score"></dd></div>
+      </dl>
+    </section>
+    <section class="dialog-section">
+      <h3>Why this venue?</h3>
+      <p data-field="explanation"></p>
+    </section>
+  </div>
+  <div class="dialog-footer">
+    <button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()" aria-label="Close details">Close</button>
   </div>
 </dialog>
 
 {% if is_admin %}
-<dialog id="allocation-edit" aria-labelledby="edit-title"
-        class="w-full max-w-lg rounded-lg border border-slate-200 p-6 text-slate-900 shadow-xl backdrop:bg-slate-900/40">
+<dialog id="allocation-edit" aria-labelledby="edit-title">
   <form id="allocation-edit-form" onsubmit="return false;"
         hx-get="{% url 'timetable:validate_edit' 0 %}"
         hx-trigger="change, input delay:250ms"
         hx-target="#edit-check" hx-swap="innerHTML"
         data-validate-url="{% url 'timetable:validate_edit' 0 %}"
         data-save-url="{% url 'timetable:edit_allocation' 0 %}">
-    <h2 id="edit-title" class="text-lg font-semibold text-slate-900">Edit allocation</h2>
-    <p class="mt-1 text-sm text-slate-600" id="edit-course"></p>
-    <div class="mt-5 grid gap-4 sm:grid-cols-3">
+    <div class="dialog-header">
       <div>
-        <label for="edit-venue" class="form-label">Venue</label>
-        <select id="edit-venue" name="venue" class="form-input mt-1.5">
-          {% for item in edit_venues %}<option value="{{ item.id }}">{{ item.name }}</option>{% endfor %}
-        </select>
-      </div>
-      <div>
-        <label for="edit-day" class="form-label">Day</label>
-        <select id="edit-day" name="day" class="form-input mt-1.5">
-          {% for item in edit_days %}<option value="{{ item.key }}">{{ item.label }}</option>{% endfor %}
-        </select>
-      </div>
-      <div>
-        <label for="edit-start" class="form-label">Start</label>
-        <select id="edit-start" name="start" class="form-input mt-1.5">
-          {% for hour in edit_start_hours %}<option value="{{ hour }}">{{ hour|stringformat:"02d" }}:00</option>{% endfor %}
-        </select>
+        <h2 id="edit-title" class="section-title">Edit allocation</h2>
+        <p class="section-subtitle" id="edit-course"></p>
       </div>
     </div>
-    <p class="form-help">Duration is fixed by the session: <span id="edit-duration" class="font-medium text-slate-900"></span>. It cannot be changed here.</p>
-    <div id="edit-check" class="mt-5" data-valid="false">Change a field to check this placement.</div>
-    <div class="mt-6 flex flex-wrap justify-end gap-3">
-      <button type="button" class="btn-secondary" onclick="document.getElementById('allocation-edit').close()">Cancel</button>
-      <button type="button" id="edit-save" class="btn-primary" disabled
+    <div class="dialog-body">
+      <div class="form-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
+        <div>
+          <label class="form-label" for="edit-venue">Venue</label>
+          <select id="edit-venue" name="venue" class="form-select">
+            {% for item in edit_venues %}<option value="{{ item.id }}">{{ item.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="form-label" for="edit-day">Day</label>
+          <select id="edit-day" name="day" class="form-select">
+            {% for item in edit_days %}<option value="{{ item.key }}">{{ item.label }}</option>{% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="form-label" for="edit-start">Start</label>
+          <select id="edit-start" name="start" class="form-select">
+            {% for hour in edit_start_hours %}<option value="{{ hour }}">{{ hour|stringformat:"02d" }}:00</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+      <p class="form-help">Duration is fixed by the session: <strong id="edit-duration"></strong>. It cannot be changed here.</p>
+      <div id="edit-check" class="mt-5" data-valid="false">Change a field to check this placement.</div>
+    </div>
+    <div class="dialog-footer">
+      <button type="button" class="btn btn-secondary" onclick="document.getElementById('allocation-edit').close()">Cancel</button>
+      <button type="button" id="edit-save" class="btn btn-primary" disabled
               data-save-url="{% url 'timetable:edit_allocation' 0 %}"
               hx-post="{% url 'timetable:edit_allocation' 0 %}"
               hx-include="#allocation-edit-form"

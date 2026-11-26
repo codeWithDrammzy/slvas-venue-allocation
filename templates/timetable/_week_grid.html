@@ -1,40 +1,39 @@
-<section aria-labelledby="grid-heading" class="card overflow-x-auto">
+<section aria-labelledby="grid-heading" class="grid-scroll grid-scroll--in-card">
   <h2 id="grid-heading" class="sr-only">Weekly grid</h2>
-  <div class="min-w-[980px] grid gap-px bg-slate-200"
-       style="grid-template-columns: 4.5rem repeat(5, minmax(9rem, 1fr)); grid-auto-rows: {% if public_mode %}minmax(4.5rem, auto){% else %}3.25rem{% endif %};">
-    <div class="z-10 bg-slate-50 px-2 py-2 text-xs font-semibold uppercase tracking-wide text-slate-600"
-         style="grid-column: 1; grid-row: 1;">Time</div>
+  <div class="timetable-grid"
+       style="grid-template-columns: 64px repeat(5, minmax(140px, 1fr)); grid-auto-rows: 56px;">
+    <div class="tt-corner num" style="grid-column: 1; grid-row: 1;">Time</div>
     {% for day in days %}
-    <div class="z-10 bg-slate-50 px-3 py-2 text-center text-xs font-semibold uppercase tracking-wide text-slate-600"
-         style="grid-column: {{ day.column }}; grid-row: 1;">{{ day.label }}</div>
+    <div class="tt-day-header" style="grid-column: {{ day.column }}; grid-row: 1;">{{ day.label }}</div>
     {% endfor %}
 
     {% for hour in hours %}
-    <div class="bg-white px-2 py-3 text-right text-xs font-medium text-slate-600"
-         style="grid-column: 1; grid-row: {{ hour.row }};">{{ hour.label }}</div>
+    <div class="tt-time num" style="grid-column: 1; grid-row: {{ hour.row }};">{{ hour.label }}</div>
     {% for day in days %}
-    <div class="bg-white" style="grid-column: {{ day.column }}; grid-row: {{ hour.row }};"></div>
+    <div class="tt-cell" style="grid-column: {{ day.column }}; grid-row: {{ hour.row }};"></div>
     {% endfor %}
     {% endfor %}
 
     {% for block in blocks %}
     {% if public_mode %}
-    <div class="relative z-10 flex flex-col items-start justify-center overflow-hidden rounded border border-black/10 px-2 py-1 text-left {{ block.background }} {{ block.text_colour }}"
-         style="grid-column: {{ block.grid_column }}; grid-row: {{ block.grid_row }};"
+    <div class="tt-block tt-block--public"
+         style="grid-column: {{ block.grid_column }}; grid-row: {{ block.grid_row }};
+                --block-bg: {{ block.background }}; --block-text: {{ block.text_colour }}; --block-accent: {{ block.accent }};"
          title="{{ block.code }} — {{ block.venue }} — {{ block.time }}"
          aria-label="{{ block.code }}, {{ block.title }}, {{ block.venue }}, {{ block.building }}, {{ block.day_label }} {{ block.time }}">
-      <span class="w-full truncate text-xs font-semibold">{{ block.code }}</span>
-      <span class="w-full truncate text-[11px] font-medium">{{ block.title }}</span>
-      <span class="w-full truncate text-[10px]">{{ block.venue }} · {{ block.building }}</span>
-      <span class="w-full truncate text-[10px] opacity-80">{% if block.date_label %}{{ block.date_label }} · {% endif %}{{ block.time }}</span>
+      <span class="tt-block-code">{{ block.code }}</span>
+      <span class="tt-block-meta">{{ block.title }}</span>
+      <span class="tt-block-time num">{{ block.venue }} · {{ block.time }}</span>
     </div>
     {% else %}
     <button type="button" data-detail-open
-            class="relative z-10 flex flex-col items-start justify-center overflow-hidden rounded px-2 py-1 text-left focus:outline-none focus:ring-2 focus:ring-primary/60
-                   {% if block.conflicts %}border-2 border-danger{% elif block.is_booking %}border-2 border-dashed border-primary{% else %}border border-black/10{% endif %}
-                   {{ block.background }} {{ block.text_colour }}"
-            style="grid-column: {{ block.grid_column }}; grid-row: {{ block.grid_row }};"
-            title="{% if block.is_booking %}Extra class · {{ block.date_label }} · {% endif %}{{ block.code }} — {{ block.secondary }} — {{ block.time }}"
+            class="tt-block
+                   {% if block.conflicts %}tt-block--conflict{% endif %}
+                   {% if block.is_booking %}tt-block--extra{% endif %}
+                   {% if block.is_manual %}tt-block--manual{% endif %}"
+            style="grid-column: {{ block.grid_column }}; grid-row: {{ block.grid_row }};
+                   --block-bg: {{ block.background }}; --block-text: {{ block.text_colour }}; --block-accent: {{ block.accent }};"
+            title="{% if block.is_booking %}Extra class · {{ block.date_label }} · {% endif %}{% if block.conflicts %}Conflicts with timetable · {% endif %}{{ block.code }} — {{ block.secondary }} — {{ block.time }}"
             aria-label="{% if block.is_booking %}Extra class on {{ block.date_label }}, {% endif %}{{ block.code }}, {{ block.secondary }}, {{ block.time }}. Show details."
             data-code="{{ block.code }}"
             data-title="{{ block.title }}"
@@ -56,21 +55,32 @@
             data-can-edit="{% if block.can_edit %}true{% else %}false{% endif %}"
             data-conflicts="{{ block.conflicts|join:'; ' }}"
             data-manual="{% if block.is_manual %}true{% else %}false{% endif %}">
-      <span class="w-full truncate text-xs font-semibold">{{ block.code }}</span>
+      <span class="tt-block-code">{{ block.code }}</span>
       {% if block.is_booking %}
-      <span class="w-full truncate text-[11px] font-medium">Extra class · {{ block.date_label }}</span>
+      <span class="tt-block-tag">Extra class · {{ block.date_label }}</span>
       {% else %}
-      <span class="w-full truncate text-[11px]">{{ block.secondary }}</span>
+      <span class="tt-block-meta">{{ block.secondary }}</span>
       {% endif %}
-      <span class="w-full truncate text-[10px] opacity-80">{{ block.time }}</span>
-      {% if block.conflicts %}<span class="w-full truncate text-[9px] font-semibold text-red-800">Conflicts with timetable</span>{% endif %}
-      {% if block.is_manual %}<span class="absolute right-1 top-1 rounded bg-white/80 px-1 text-[9px] font-semibold uppercase">Manual</span>{% endif %}
+      <span class="tt-block-time num">{{ block.time }}</span>
+      {% if block.is_manual %}
+      <span class="tt-marker" aria-hidden="true">
+        <svg class="icon"><use href="#icon-pencil"></use></svg>
+      </span>
+      {% endif %}
+      {% if block.conflicts %}
+      <span class="tt-marker tt-marker--conflict" aria-hidden="true">
+        <svg class="icon"><use href="#icon-alert"></use></svg>
+      </span>
+      {% endif %}
     </button>
     {% endif %}
     {% empty %}
-    <p class="col-span-full bg-white p-10 text-center text-sm text-slate-600">
-      No sessions scheduled for this selection.
-    </p>
+    <div class="empty-state" style="grid-column: 1 / -1;">
+      <span class="empty-state-icon" aria-hidden="true">
+        <svg class="icon icon-lg"><use href="#icon-empty"></use></svg>
+      </span>
+      <p class="empty-state-text">No sessions scheduled for this selection.</p>
+    </div>
     {% endfor %}
   </div>
 </section>

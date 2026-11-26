@@ -39,16 +39,16 @@ VIEW_CHOICES = (
     ("course", "By Course"),
 )
 
-# Pale backgrounds with dark text; every pair is at least 4.5:1.
+# (background, text, left-bar accent). Every text pair is at least 4.5:1.
 COURSE_PALETTE = (
-    ("bg-[#EAEFFD]", "text-[#1B2B4D]"),
-    ("bg-[#E7F4EC]", "text-[#17784A]"),
-    ("bg-[#FDF3E3]", "text-[#A15C07]"),
-    ("bg-[#EAEFFD]", "text-[#2342B8]"),
-    ("bg-[#FCECEA]", "text-[#B42318]"),
-    ("bg-[#F1F3F7]", "text-[#0E1A33]"),
-    ("bg-[#E7F4EC]", "text-[#0F1A2E]"),
-    ("bg-[#FDF3E3]", "text-[#0F1A2E]"),
+    ("#EAEFFD", "#1B2B4D", "#2B4FD8"),
+    ("#E7F4EC", "#17784A", "#17784A"),
+    ("#FDF3E3", "#A15C07", "#A15C07"),
+    ("#EAEFFD", "#2342B8", "#2342B8"),
+    ("#FCECEA", "#B42318", "#B42318"),
+    ("#F1F3F7", "#0E1A33", "#55627A"),
+    ("#E7F4EC", "#0F1A2E", "#17784A"),
+    ("#FDF3E3", "#0F1A2E", "#A15C07"),
 )
 
 CSV_HEADER = [
@@ -67,7 +67,7 @@ CSV_HEADER = [
 
 
 def _course_colour(code):
-    """Stable per-course colour (SHA-256 avoids Python's randomised hash())."""
+    """Stable per-course (background, text, accent) triple."""
     return COURSE_PALETTE[sha256(code.encode("utf-8")).digest()[0] % len(COURSE_PALETTE)]
 
 
@@ -125,7 +125,7 @@ def _week_context(request, week_start):
 def _block(allocation, view):
     course = allocation.session_request.course
     venue = allocation.venue
-    background, text_colour = _course_colour(course.code)
+    background, text_colour, accent = _course_colour(course.code)
     day_index = DAYS.index(allocation.day)
     time_label = f"{allocation.start_time:02d}:00–{allocation.end_time:02d}:00"
     secondary = (
@@ -159,6 +159,7 @@ def _block(allocation, view):
         "secondary": secondary,
         "background": background,
         "text_colour": text_colour,
+        "accent": accent,
         # Header occupies row 1; hour 08:00 occupies row 2.
         "grid_column": day_index + 2,
         "grid_row": (
@@ -172,7 +173,7 @@ def _booking_block(booking, view, conflicts):
     """An approved extra class shown only in the week it occurs."""
     course = booking.course
     venue = booking.venue
-    background, text_colour = _course_colour(course.code)
+    background, text_colour, accent = _course_colour(course.code)
     day = weekday_key(booking.date)
     end = booking.start_hour + booking.duration_hours
     time_label = f"{booking.start_hour:02d}:00–{end:02d}:00"
@@ -206,6 +207,7 @@ def _booking_block(booking, view, conflicts):
         ),
         "background": background,
         "text_colour": text_colour,
+        "accent": accent,
         "is_manual": False,
         "is_booking": True,
         "can_edit": False,

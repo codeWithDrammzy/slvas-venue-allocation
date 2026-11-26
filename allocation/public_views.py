@@ -28,7 +28,7 @@ def _public_allocations(run):
 
 def _public_block(course, venue, day, start, end, date_label=""):
     """Whitelist the only fields a student is allowed to see."""
-    background, text_colour = _course_colour(course.code)
+    background, text_colour, accent = _course_colour(course.code)
     return {
         "code": course.code,
         "title": course.title,
@@ -39,6 +39,7 @@ def _public_block(course, venue, day, start, end, date_label=""):
         "date_label": date_label,
         "background": background,
         "text_colour": text_colour,
+        "accent": accent,
         "grid_column": DAYS.index(day) + 2,
         "grid_row": (
             f"{start - DAY_START + 2} / span {end - start}"
