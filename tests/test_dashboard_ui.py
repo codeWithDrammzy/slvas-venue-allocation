@@ -29,7 +29,7 @@ def test_admin_dashboard_shows_live_kpis_charts_and_json_data(officer_client, sh
     assert response.context["metrics"]["clash_count"] == snapshot["metrics"]["clash_count"]
     assert f"{snapshot['metrics']['seat_utilisation']:.2f}%".encode() in body
     assert b"dashboard-chart-data" in body
-    assert b"chart.js@4" in body
+    assert b"/static/vendor/chart.umd.min.js" in body
     assert b"Room-hour utilisation by venue" in body
     assert b"Peak hours" in body
     assert b"Seat-fit distribution" in body
