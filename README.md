@@ -205,8 +205,9 @@ idempotency/reset/calibration, Phase 3 engine tests (no database) plus seeded-da
 integration tests for both algorithms, Phase 4 timetable pages, role filtering,
 generation, CSV export and empty states, and Phase 5 engine helpers, manual-edit
 revalidation/audit/metrics, booking availability, approvals, cancellations, role
-enforcement and grid integration. Seeded data and generated runs are shared per
-module to keep the full suite under 60 seconds.
+enforcement and grid integration. Demo seed data is shared once per test session and
+generated runs per module, with per-test rollback, to keep the full suite under 60
+seconds.
 
 ## Current state
 
