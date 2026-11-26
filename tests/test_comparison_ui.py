@@ -26,19 +26,16 @@ def test_admin_dashboard_offers_comparison_controls(officer_client, shared):
 
 
 @pytest.mark.django_db
-def test_comparison_partial_renders_rows_notes_and_chart_data(officer_client, shared):
-    response = officer_client.get(reverse("comparison"))
+def test_comparison_partial_and_csv_render_the_same_seven_metrics(officer_client, shared):
+    partial = officer_client.get(reverse("comparison"))
 
-    assert response.status_code == 200
-    assert len(response.context["comparison_rows"]) == 7
-    assert b"Smart vs First-Fit" in response.content
-    assert b"What it means" in response.content
-    assert b"waste-chart-data" in response.content
-    assert b"Wasted seats: Smart vs First-Fit" in response.content
+    assert partial.status_code == 200
+    assert len(partial.context["comparison_rows"]) == 7
+    assert b"Smart vs First-Fit" in partial.content
+    assert b"What it means" in partial.content
+    assert b"waste-chart-data" in partial.content
+    assert b"Wasted seats: Smart vs First-Fit" in partial.content
 
-
-@pytest.mark.django_db
-def test_comparison_csv_contains_the_same_seven_metrics(officer_client, shared):
     response = officer_client.get(reverse("comparison_csv"))
     rows = list(csv.reader(StringIO(response.content.decode("utf-8"))))
 

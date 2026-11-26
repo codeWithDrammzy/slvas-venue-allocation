@@ -28,7 +28,7 @@ def _allocation_snapshot():
 
 
 @pytest.mark.django_db
-def test_compare_algorithms_returns_both_metric_sets_without_writing(shared):
+def test_compare_algorithms_is_read_only_and_smart_seat_fit_is_at_least_first_fit(shared):
     before_runs = _run_snapshot()
     before_allocations = _allocation_snapshot()
 
@@ -39,20 +39,14 @@ def test_compare_algorithms_returns_both_metric_sets_without_writing(shared):
         assert metrics["allocated_count"] > 0
         assert metrics["clash_count"] == 0
         assert metrics["unallocated_count"] >= 0
-
-    assert _run_snapshot() == before_runs
-    assert _allocation_snapshot() == before_allocations
-    assert TimetableRun.objects.filter(is_active=True).count() == 1
-
-
-@pytest.mark.django_db
-def test_smart_seat_utilisation_is_at_least_first_fit_on_seeded_data(shared):
-    result = compare_algorithms()
-
     assert (
         result[Algorithm.SMART]["seat_utilisation"]
         >= result[Algorithm.FIRST_FIT]["seat_utilisation"]
     )
+
+    assert _run_snapshot() == before_runs
+    assert _allocation_snapshot() == before_allocations
+    assert TimetableRun.objects.filter(is_active=True).count() == 1
 
 
 def test_comparison_notes_are_honest_when_smart_is_worse():

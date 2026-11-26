@@ -31,7 +31,7 @@ def _allocation_snapshot():
 
 
 @pytest.mark.django_db
-def test_weight_experiment_is_read_only_and_writes_both_files(shared, tmp_path):
+def test_weight_experiment_is_read_only_and_matches_a_normal_smart_run(shared, tmp_path):
     before_runs = _run_snapshot()
     before_allocations = _allocation_snapshot()
     output = StringIO()
@@ -61,15 +61,9 @@ def test_weight_experiment_is_read_only_and_writes_both_files(shared, tmp_path):
     ]
     assert len(summary) == 3
 
-
-@pytest.mark.django_db
-def test_default_preset_matches_a_normal_smart_run(shared, tmp_path):
-    call_command("weight_experiment", output_dir=tmp_path, stdout=StringIO())
-    with (tmp_path / "weight_sensitivity.csv").open(newline="", encoding="utf-8") as handle:
-        rows = {row[0]: row for row in csv.reader(handle)}
-    default = rows["default"]
+    by_name = {row[0]: row for row in rows[1:]}
+    default = by_name["default"]
     run = TimetableRun.objects.get(pk=shared.smart_id)
-
     assert int(default[1]) == run.metrics["allocated_count"]
     assert int(default[2]) == run.metrics["unallocated_count"]
     assert int(default[3]) == run.metrics["clash_count"]
