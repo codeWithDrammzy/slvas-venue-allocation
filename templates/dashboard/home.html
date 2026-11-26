@@ -4,7 +4,7 @@
 {% block title %}Dashboard{% endblock %}
 {% block page_title %}Dashboard{% endblock %}
 {% block page_subtitle %}
-<p class="mt-1 text-sm text-slate-600">Live overview of the active timetable and venue utilisation.</p>
+<p>Live overview of the active timetable and venue utilisation.</p>
 {% endblock %}
 
 {% block extra_head %}
@@ -13,59 +13,55 @@
 
 {% block content %}
 {% if not active_run %}
-<div class="card p-12 text-center">
-  <h2 class="text-lg font-semibold text-slate-900">No timetable generated yet</h2>
-  <p class="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-slate-600">
-    Add venues, courses and session requests, then generate a timetable. Clash checks,
-    utilisation charts and the first-fit comparison will appear here.
-  </p>
-  <div class="mt-6 flex justify-center">{% include "timetable/generate_controls.html" %}</div>
+<div class="card">
+  <div class="empty-state">
+    <span class="empty-state-icon" aria-hidden="true">
+      <svg class="icon icon-lg"><use href="#icon-chart"></use></svg>
+    </span>
+    <h2 class="empty-state-title">No timetable generated yet</h2>
+    <p class="empty-state-text">
+      Add venues, courses and session requests, then generate a timetable. Clash checks,
+      utilisation charts and the first-fit comparison will appear here.
+    </p>
+    <div class="empty-state-actions">{% include "timetable/generate_controls.html" %}</div>
+  </div>
 </div>
 {% else %}
 
 <section aria-labelledby="kpi-heading">
-  <h2 id="kpi-heading" class="mb-4 text-lg font-semibold text-slate-900">Key metrics</h2>
-  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+  <h2 id="kpi-heading" class="section-title">Key metrics</h2>
+  <p class="section-subtitle">Recomputed from the active timetable on every page load.</p>
+  <div class="kpi-strip mt-4">
     {% for kpi in kpis %}
-    <article class="card p-6 {% if kpi.tone == 'danger' %}border-danger{% endif %}">
-      <h3 class="text-sm font-medium text-slate-600">{{ kpi.label }}</h3>
-      <p class="mt-3 text-3xl font-semibold
-        {% if kpi.tone == 'danger' %}text-danger
-        {% elif kpi.tone == 'success' %}text-green-700
-        {% elif kpi.tone == 'warning' %}text-warning
-        {% else %}text-slate-900{% endif %}">{{ kpi.value }}</p>
-      <p class="mt-3 text-xs leading-relaxed text-slate-600">{{ kpi.hint }}</p>
+    <article class="kpi-cell {% if kpi.tone == 'danger' %}border-danger{% endif %}">
+      <div class="kpi-label">{{ kpi.label }}</div>
+      <div class="kpi-value
+        {% if kpi.tone == 'danger' %}danger text-danger
+        {% elif kpi.tone == 'success' %}success
+        {% elif kpi.tone == 'warning' %}warning{% endif %}">{{ kpi.value }}</div>
+      <p class="kpi-hint" title="{{ kpi.hint }}">{{ kpi.hint }}</p>
     </article>
     {% endfor %}
-  </div>
-
-  <div class="mt-4 flex flex-wrap gap-3">
-    <a href="{% url 'timetable:home' %}" class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm text-slate-600 hover:border-primary hover:text-primary">
-      <span class="font-semibold text-slate-900">{{ metrics.wasted_seats }}</span> wasted seats
-    </a>
-    <a href="{% url 'bookings:queue' %}" class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm text-slate-600 hover:border-primary hover:text-primary">
-      <span class="font-semibold text-slate-900">{{ pending_booking_count }}</span> pending booking requests
-    </a>
   </div>
 </section>
 
 <section class="mt-8" aria-labelledby="utilisation-heading">
-  <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+  <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
     <div>
-      <h2 id="utilisation-heading" class="text-lg font-semibold text-slate-900">Utilisation</h2>
-      <p class="mt-1 text-sm text-slate-600">Recomputed from the current active timetable, including manual edits.</p>
+      <h2 id="utilisation-heading" class="section-title">Utilisation</h2>
+      <p class="section-subtitle">Based on the current active timetable, including manual edits.</p>
     </div>
     <div class="flex flex-wrap gap-2">
-      <a href="{% url 'timetable:home' %}" class="btn-secondary">View timetable</a>
+      <a href="{% url 'timetable:home' %}" class="btn btn-secondary">View timetable</a>
       {% include "timetable/generate_controls.html" %}
     </div>
   </div>
 
-  <div class="grid gap-6 xl:grid-cols-2">
-    <article class="card p-5">
-      <h3 class="text-base font-semibold text-slate-900">Room-hour utilisation by venue</h3>
+  <div class="chart-grid">
+    <article class="card chart-card">
+      <h3 class="section-title">Room-hour utilisation by venue</h3>
       <p class="sr-only">{{ chart_summaries.venue }}</p>
-      <div class="mt-4 h-80"><canvas id="venue-chart" role="img" aria-label="{{ chart_summaries.venue }}"></canvas></div>
+      <div class="chart-wrap"><canvas id="venue-chart" role="img" aria-label="{{ chart_summaries.venue }}"></canvas></div>
       <table class="sr-only">
         <caption>Room-hour utilisation by venue</caption>
         <thead><tr><th scope="col">Venue</th><th scope="col">Booked hours</th><th scope="col">Utilisation %</th></tr></thead>
@@ -73,10 +69,10 @@
       </table>
     </article>
 
-    <article class="card p-5">
-      <h3 class="text-base font-semibold text-slate-900">Peak hours</h3>
+    <article class="card chart-card">
+      <h3 class="section-title">Peak hours</h3>
       <p class="sr-only">{{ chart_summaries.peak }}</p>
-      <div class="mt-4 h-80"><canvas id="peak-chart" role="img" aria-label="{{ chart_summaries.peak }}"></canvas></div>
+      <div class="chart-wrap"><canvas id="peak-chart" role="img" aria-label="{{ chart_summaries.peak }}"></canvas></div>
       <table class="sr-only">
         <caption>Sessions in progress by hour and weekday</caption>
         <thead><tr><th scope="col">Hour</th><th scope="col">Mon</th><th scope="col">Tue</th><th scope="col">Wed</th><th scope="col">Thu</th><th scope="col">Fri</th></tr></thead>
@@ -84,10 +80,10 @@
       </table>
     </article>
 
-    <article class="card p-5 xl:col-span-2">
-      <h3 class="text-base font-semibold text-slate-900">Seat-fit distribution</h3>
+    <article class="card chart-card chart-card--wide">
+      <h3 class="section-title">Seat-fit distribution</h3>
       <p class="sr-only">{{ chart_summaries.fit }}</p>
-      <div class="mt-4 h-64"><canvas id="fit-chart" role="img" aria-label="{{ chart_summaries.fit }}"></canvas></div>
+      <div class="chart-wrap chart-wrap--short"><canvas id="fit-chart" role="img" aria-label="{{ chart_summaries.fit }}"></canvas></div>
       <table class="sr-only">
         <caption>Allocations by seat-fit band</caption>
         <thead><tr><th scope="col">Fit band</th><th scope="col">Allocations</th></tr></thead>
@@ -98,47 +94,71 @@
 </section>
 
 <section class="mt-8" aria-labelledby="venues-heading">
-  <h2 id="venues-heading" class="text-lg font-semibold text-slate-900">Most and least used venues</h2>
-  <div class="mt-4 grid gap-6 lg:grid-cols-2">
-    <div class="card overflow-hidden">
-      <h3 class="border-b border-slate-200 px-4 py-3 text-sm font-semibold text-slate-900">Most used</h3>
-      <table class="w-full"><thead><tr><th class="table-th" scope="col">Venue</th><th class="table-th" scope="col">Booked hours</th><th class="table-th" scope="col">Utilisation</th></tr></thead>
-        <tbody>{% for row in most_used %}<tr class="border-t border-slate-100"><td class="table-td font-medium text-slate-900">{{ row.name }}</td><td class="table-td">{{ row.hours }}</td><td class="table-td">{{ row.percent }}%</td></tr>{% empty %}<tr><td class="table-td" colspan="3">No active venues.</td></tr>{% endfor %}</tbody></table>
+  <h2 id="venues-heading" class="section-title">Most and least used venues</h2>
+  <p class="section-subtitle">Room-hour utilisation ranked across active venues.</p>
+  <div class="mt-4 grid gap-5 lg:grid-cols-2">
+    <div class="card overflow-hidden p-0">
+      <div class="px-5 py-4">
+        <h3 class="section-title">Most used</h3>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th scope="col">Venue</th><th scope="col">Booked hours</th><th scope="col">Utilisation</th></tr></thead>
+          <tbody>
+            {% for row in most_used %}<tr><td>{{ row.name }}</td><td class="numeric">{{ row.hours }}</td><td class="numeric">{{ row.percent }}%</td></tr>
+            {% empty %}<tr><td colspan="3">No active venues.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
     </div>
-    <div class="card overflow-hidden">
-      <h3 class="border-b border-slate-200 px-4 py-3 text-sm font-semibold text-slate-900">Least used</h3>
-      <table class="w-full"><thead><tr><th class="table-th" scope="col">Venue</th><th class="table-th" scope="col">Booked hours</th><th class="table-th" scope="col">Utilisation</th></tr></thead>
-        <tbody>{% for row in least_used %}<tr class="border-t border-slate-100"><td class="table-td font-medium text-slate-900">{{ row.name }}</td><td class="table-td">{{ row.hours }}</td><td class="table-td">{{ row.percent }}%</td></tr>{% empty %}<tr><td class="table-td" colspan="3">No active venues.</td></tr>{% endfor %}</tbody></table>
+    <div class="card overflow-hidden p-0">
+      <div class="px-5 py-4">
+        <h3 class="section-title">Least used</h3>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th scope="col">Venue</th><th scope="col">Booked hours</th><th scope="col">Utilisation</th></tr></thead>
+          <tbody>
+            {% for row in least_used %}<tr><td>{{ row.name }}</td><td class="numeric">{{ row.hours }}</td><td class="numeric">{{ row.percent }}%</td></tr>
+            {% empty %}<tr><td colspan="3">No active venues.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
     </div>
   </div>
 </section>
 
 <section class="mt-8" aria-labelledby="comparison-heading">
-  <div class="card flex flex-wrap items-center justify-between gap-4 p-5">
-    <div>
-      <h2 id="comparison-heading" class="text-base font-semibold text-slate-900">Compare algorithms</h2>
-      <p class="mt-1 text-sm text-slate-600">
-        Re-run Smart and First-Fit in memory on the current venues and requests. The active timetable is untouched.
-      </p>
+  <div class="card">
+    <div class="flex flex-wrap items-center justify-between gap-4 p-5">
+      <div>
+        <h2 id="comparison-heading" class="section-title">Compare algorithms</h2>
+        <p class="section-subtitle">
+          Re-run Smart and First-Fit in memory on the current venues and requests. The active timetable is untouched.
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" class="btn btn-primary"
+                hx-get="{% url 'comparison' %}"
+                hx-target="#comparison-result"
+                hx-swap="innerHTML">
+          <span class="btn-label">Run comparison</span>
+          <span class="htmx-indicator" role="status">
+            <span class="spinner" aria-hidden="true"></span>
+            Comparing&hellip;
+          </span>
+        </button>
+        <a href="{% url 'comparison_csv' %}" class="btn btn-secondary">Download comparison CSV</a>
+      </div>
     </div>
-    <div class="flex flex-wrap gap-2">
-      <button type="button" class="btn-primary"
-              hx-get="{% url 'comparison' %}"
-              hx-target="#comparison-result"
-              hx-swap="innerHTML">
-        <span class="btn-label">Run comparison</span>
-        <span class="htmx-indicator items-center gap-2" role="status">
-          <span class="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true"></span>
-          Comparing&hellip;
+    <div id="comparison-result" class="border-t border-line" aria-live="polite">
+      <div class="empty-state">
+        <span class="empty-state-icon" aria-hidden="true">
+          <svg class="icon icon-lg"><use href="#icon-chart"></use></svg>
         </span>
-      </button>
-      <a href="{% url 'comparison_csv' %}" class="btn-secondary">Download comparison CSV</a>
+        <p class="empty-state-text">No comparison run yet. Choose <strong>Run comparison</strong> to measure both algorithms.</p>
+      </div>
     </div>
-  </div>
-  <div id="comparison-result" aria-live="polite">
-    <p class="mt-4 rounded-lg border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-600">
-      No comparison run yet. Choose <strong>Run comparison</strong> to measure both algorithms.
-    </p>
   </div>
 </section>
 

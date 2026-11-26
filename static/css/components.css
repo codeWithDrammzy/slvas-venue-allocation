@@ -890,6 +890,11 @@ dialog.is-closing { animation: dialog-out var(--motion-dialog) ease-in both; }
   text-overflow: ellipsis;
 }
 
+.kpi-strip .kpi-cell.border-danger { background: var(--danger-soft); }
+.text-danger { color: var(--danger); }
+.delta-good { color: var(--success); font-weight: 600; }
+.delta-bad { color: var(--danger); font-weight: 600; }
+
 .chart-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
