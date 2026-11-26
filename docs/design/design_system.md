@@ -73,6 +73,25 @@ not used for text.
 | `#FFFFFF` | `#17784A` success | 5.49:1 | Success-filled button |
 | `#FFFFFF` | `#A15C07` warning | 5.19:1 | Warning-filled button |
 | `#FFFFFF` | `#B42318` danger | 6.57:1 | Destructive button |
+| `#FFFFFF` | `#8E1C13` danger hover | 9.03:1 | Hovered destructive button |
+| `#2B4FD8` cobalt | `#FFFFFF` card | 6.54:1 | Links on white |
+| `#2342B8` cobalt hover | `#FFFFFF` card | 8.26:1 | Hovered links and secondary controls |
+| `#2342B8` cobalt hover | `#F4F6FA` page | 7.63:1 | Hover text on page surface |
+| `#1B2B4D` ink-700 | `#FFFFFF` card | 14.01:1 | Secondary buttons and table cells |
+| `#A9B6D0` sidebar secondary | `#0E1A33` ink-900 | 8.47:1 | Sidebar, public header and sign-in secondary text |
+| `#D8E0F0` nav text | `#0E1A33` ink-900 | 13.05:1 | Sidebar navigation links |
+| `#C9D4EA` brand copy | `#0E1A33` ink-900 | 11.60:1 | Sign-in brand copy |
+| `#E4EAF6` brand list | `#0E1A33` ink-900 | 14.33:1 | Sign-in feature list |
+| `#8FA4CB` brand icon | `#0E1A33` ink-900 | 6.87:1 | Sign-in feature icons |
+| `#1B2B4D` ink-700 | `#EAEFFD` soft | 12.18:1 | Grid block text on cobalt-soft tint |
+| `#0E1A33` ink-900 | `#F1F3F7` neutral soft | 15.57:1 | Grid block text on neutral tint |
+| `#0F1A2E` text | `#E7F4EC` success soft | 15.36:1 | Grid block text on success tint |
+| `#0F1A2E` text | `#FDF3E3` warning soft | 15.82:1 | Grid block text on warning tint |
+
+The eight grid-block pairs come from `COURSE_PALETTE` in
+`allocation/views.py:43-52`; the stable hash in `_course_colour()` selects one
+triple per course code. Every foreground/background pair above is ≥ 4.5:1, so
+block text remains readable without relying on opacity.
 
 ## Components
 
