@@ -43,5 +43,11 @@ Audit scope: every rendered list, form and timetable screen. `E` = empty state,
 `python -m pytest -q tests/test_ui_polish.py tests/test_public_timetable.py
 tests/test_error_pages.py` covers unique ids, labels, no external asset URLs,
 accessible contrast colour usage, the single generate control, and print-ready
-markup. A headless browser load with external DNS blocked was also performed;
-see the final Phase 7 report for the result.
+markup.
+
+A headless Chrome load of `/public/` was also run with
+`--host-resolver-rules="MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1"`.
+The page rendered, Tailwind CSS compiled locally, and the Django server log showed
+only requests to `/static/...` (Tailwind, HTMX-ready CSS, all three Inter woff2
+weights, favicon). The only `http` string in the resulting DOM was a license
+comment inside the locally generated Tailwind CSS, not a network request.
