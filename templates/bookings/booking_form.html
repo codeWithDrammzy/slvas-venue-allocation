@@ -2,75 +2,89 @@
 
 {% block title %}New booking request{% endblock %}
 {% block page_title %}New booking request{% endblock %}
-{% block page_subtitle %}<p class="mt-1 text-sm text-slate-600">Ask for an extra class; an officer will assign a free venue.</p>{% endblock %}
+{% block page_subtitle %}<p>Ask for an extra class; an officer will assign a free venue.</p>{% endblock %}
 
 {% block content %}
 <div hx-get="{% url 'bookings:suggestions' %}"
      hx-trigger="change, input delay:300ms"
      hx-include="#booking-form"
      hx-target="#booking-suggestions" hx-swap="innerHTML">
-  <form id="booking-form" method="post" class="card p-6" novalidate>
+  <form id="booking-form" method="post" class="card p-0" novalidate>
     {% csrf_token %}
-    <div class="grid gap-5 md:grid-cols-2">
-      <div>
-        <label for="{{ form.course.id_for_label }}" class="form-label">Course</label>
-        <select name="course" id="{{ form.course.id_for_label }}" class="form-input mt-1.5">
-          <option value="">Choose a course</option>
-          {% for item in course_defaults %}
-          <option value="{{ item.id }}" {% if form.course.value == item.id %}selected{% endif %} data-students="{{ item.students }}" data-type="{{ item.type }}" data-facilities="{{ item.facilities }}">{{ item.code }}</option>
-          {% endfor %}
-        </select>
-        {% if form.course.errors %}<p class="form-error">{{ form.course.errors|striptags }}</p>{% endif %}
-      </div>
-      <div>
-        <label for="{{ form.date.id_for_label }}" class="form-label">Date</label>
-        {{ form.date }}
-        {% if form.date.errors %}<p class="form-error">{{ form.date.errors|striptags }}</p>{% endif %}
-      </div>
-      <div>
-        <label for="{{ form.start_hour.id_for_label }}" class="form-label">Start time</label>
-        {{ form.start_hour }}
-        {% if form.start_hour.errors %}<p class="form-error">{{ form.start_hour.errors|striptags }}</p>{% endif %}
-      </div>
-      <div>
-        <label for="{{ form.duration_hours.id_for_label }}" class="form-label">Duration (hours)</label>
-        {{ form.duration_hours }}
-        {% if form.duration_hours.errors %}<p class="form-error">{{ form.duration_hours.errors|striptags }}</p>{% endif %}
-      </div>
-      <div>
-        <label for="{{ form.expected_students.id_for_label }}" class="form-label">Expected students</label>
-        {{ form.expected_students }}
-        <p class="form-help">Leave blank to use the course's usual number.</p>
-        {% if form.expected_students.errors %}<p class="form-error">{{ form.expected_students.errors|striptags }}</p>{% endif %}
-      </div>
-      <div>
-        <label for="{{ form.required_type.id_for_label }}" class="form-label">Venue type</label>
-        {{ form.required_type }}
-        <p class="form-help">Leave blank to use the course's usual type.</p>
-        {% if form.required_type.errors %}<p class="form-error">{{ form.required_type.errors|striptags }}</p>{% endif %}
+    <div class="form-section">
+      <h2 class="section-title">Class details</h2>
+      <p class="section-subtitle">Choose the course, date and duration.</p>
+      <div class="form-grid mt-5">
+        <div class="form-field">
+          <label class="form-label" for="{{ form.course.id_for_label }}">Course</label>
+          <select name="course" id="{{ form.course.id_for_label }}">
+            <option value="">Choose a course</option>
+            {% for item in course_defaults %}
+            <option value="{{ item.id }}" {% if form.course.value == item.id %}selected{% endif %} data-students="{{ item.students }}" data-type="{{ item.type }}" data-facilities="{{ item.facilities }}">{{ item.code }}</option>
+            {% endfor %}
+          </select>
+          {% if form.course.errors %}<p class="form-error">{{ form.course.errors|striptags }}</p>{% endif %}
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="{{ form.date.id_for_label }}">Date</label>
+          {{ form.date }}
+          {% if form.date.errors %}<p class="form-error">{{ form.date.errors|striptags }}</p>{% endif %}
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="{{ form.start_hour.id_for_label }}">Start time</label>
+          {{ form.start_hour }}
+          {% if form.start_hour.errors %}<p class="form-error">{{ form.start_hour.errors|striptags }}</p>{% endif %}
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="{{ form.duration_hours.id_for_label }}">Duration (hours)</label>
+          {{ form.duration_hours }}
+          {% if form.duration_hours.errors %}<p class="form-error">{{ form.duration_hours.errors|striptags }}</p>{% endif %}
+        </div>
       </div>
     </div>
-    <fieldset class="mt-5">
-      <legend class="form-label">Required facilities</legend>
-      {{ form.required_facilities }}
-      <p class="form-help">No selection means the course's usual facilities.</p>
-    </fieldset>
-    <div class="mt-5">
-      <label for="{{ form.reason.id_for_label }}" class="form-label">Reason for this class</label>
-      {{ form.reason }}
-      {% if form.reason.errors %}<p class="form-error">{{ form.reason.errors|striptags }}</p>{% endif %}
+
+    <div class="form-section">
+      <h2 class="section-title">Requirements</h2>
+      <p class="section-subtitle">Leave a field blank to use the course's usual value.</p>
+      <div class="form-grid mt-5">
+        <div class="form-field">
+          <label class="form-label" for="{{ form.expected_students.id_for_label }}">Expected students</label>
+          {{ form.expected_students }}
+          <p class="form-help">Leave blank to use the course's usual number.</p>
+          {% if form.expected_students.errors %}<p class="form-error">{{ form.expected_students.errors|striptags }}</p>{% endif %}
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="{{ form.required_type.id_for_label }}">Venue type</label>
+          {{ form.required_type }}
+          <p class="form-help">Leave blank to use the course's usual type.</p>
+          {% if form.required_type.errors %}<p class="form-error">{{ form.required_type.errors|striptags }}</p>{% endif %}
+        </div>
+      </div>
+      <fieldset class="mt-5">
+        <legend class="form-label">Required facilities</legend>
+        {{ form.required_facilities }}
+        <p class="form-help">No selection means the course's usual facilities.</p>
+      </fieldset>
+      <div class="form-field mt-5">
+        <label class="form-label" for="{{ form.reason.id_for_label }}">Reason for this class</label>
+        {{ form.reason }}
+        {% if form.reason.errors %}<p class="form-error">{{ form.reason.errors|striptags }}</p>{% endif %}
+      </div>
     </div>
-    <div class="mt-6 flex flex-wrap gap-3">
-      <button type="submit" class="btn-primary">Submit request</button>
-      <a href="{% url 'bookings:list' %}" class="btn-secondary">Cancel</a>
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">Submit request</button>
+      <a href="{% url 'bookings:list' %}" class="btn btn-secondary">Cancel</a>
     </div>
   </form>
-</section>
+</div>
 
-<section class="card mt-6 p-6" aria-labelledby="suggestions-heading">
-  <h2 id="suggestions-heading" class="text-lg font-semibold text-slate-900">Free venues at this time</h2>
-  <div id="booking-suggestions" class="mt-4" aria-live="polite">
-    <p class="text-sm text-slate-600">Choose a course, date and time to see suitable free venues.</p>
+<section class="card mt-6 p-0" aria-labelledby="suggestions-heading">
+  <div class="px-5 py-4">
+    <h2 id="suggestions-heading" class="section-title">Free venues at this time</h2>
+  </div>
+  <div id="booking-suggestions" class="border-t border-line p-5" aria-live="polite">
+    <p class="form-help">Choose a course, date and time to see suitable free venues.</p>
   </div>
 </section>
 {% endblock %}
