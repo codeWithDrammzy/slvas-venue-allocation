@@ -3,50 +3,222 @@
 {% block title %}Dashboard{% endblock %}
 {% block page_title %}Dashboard{% endblock %}
 {% block page_subtitle %}
-<p class="mt-1 text-sm text-slate-600">Semester overview and venue utilisation at a glance.</p>
+<p class="mt-1 text-sm text-slate-600">Live overview of the active timetable and venue utilisation.</p>
+{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
 {% endblock %}
 
 {% block content %}
+{% if not active_run %}
+<div class="card p-12 text-center">
+  <h2 class="text-lg font-semibold text-slate-900">No timetable generated yet</h2>
+  <p class="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-slate-600">
+    Add venues, courses and session requests, then generate a timetable. Clash checks,
+    utilisation charts and the first-fit comparison will appear here.
+  </p>
+  <div class="mt-6 flex justify-center">{% include "timetable/generate_controls.html" %}</div>
+</div>
+{% else %}
+
 <section aria-labelledby="kpi-heading">
   <h2 id="kpi-heading" class="mb-4 text-lg font-semibold text-slate-900">Key metrics</h2>
   <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
     {% for kpi in kpis %}
-    <article class="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+    <article class="card p-6 {% if kpi.tone == 'danger' %}border-danger{% endif %}">
       <h3 class="text-sm font-medium text-slate-600">{{ kpi.label }}</h3>
-      <p class="mt-3 text-3xl font-semibold text-slate-900">{{ kpi.value }}</p>
+      <p class="mt-3 text-3xl font-semibold
+        {% if kpi.tone == 'danger' %}text-danger
+        {% elif kpi.tone == 'success' %}text-success
+        {% elif kpi.tone == 'warning' %}text-warning
+        {% else %}text-slate-900{% endif %}">{{ kpi.value }}</p>
       <p class="mt-3 text-xs leading-relaxed text-slate-600">{{ kpi.hint }}</p>
     </article>
     {% endfor %}
   </div>
+
+  <div class="mt-4 flex flex-wrap gap-3">
+    <a href="{% url 'timetable:home' %}" class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm text-slate-600 hover:border-primary hover:text-primary">
+      <span class="font-semibold text-slate-900">{{ metrics.wasted_seats }}</span> wasted seats
+    </a>
+    <a href="{% url 'bookings:queue' %}" class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm text-slate-600 hover:border-primary hover:text-primary">
+      <span class="font-semibold text-slate-900">{{ pending_booking_count }}</span> pending booking requests
+    </a>
+  </div>
 </section>
 
-<section class="mt-8" aria-labelledby="start-heading">
-  {% if active_run %}
-  <div class="card flex flex-wrap items-center justify-between gap-4 p-6">
+<section class="mt-8" aria-labelledby="utilisation-heading">
+  <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
     <div>
-      <h2 id="start-heading" class="text-lg font-semibold text-slate-900">Active timetable</h2>
-      <p class="mt-1 text-sm text-slate-600">
-        {{ active_run.get_algorithm_display }} &middot; generated {{ active_run.created_at|date:"d M Y H:i" }}
-      </p>
+      <h2 id="utilisation-heading" class="text-lg font-semibold text-slate-900">Utilisation</h2>
+      <p class="mt-1 text-sm text-slate-600">Recomputed from the current active timetable, including manual edits.</p>
     </div>
     <div class="flex flex-wrap gap-2">
       <a href="{% url 'timetable:home' %}" class="btn-secondary">View timetable</a>
       {% include "timetable/generate_controls.html" %}
     </div>
   </div>
-  {% else %}
-  <div class="rounded-lg border border-dashed border-slate-300 bg-white p-10 text-center sm:p-12">
-    <h2 id="start-heading" class="text-lg font-semibold text-slate-900">No timetable generated yet</h2>
-    <p class="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-slate-600">
-      Add venues, courses and session requests, then generate a timetable. Clash checks, utilisation charts and the first-fit comparison will appear here.
-    </p>
-    <div class="mt-6 flex justify-center">
-      {% include "timetable/generate_controls.html" %}
-    </div>
-    {% if user.role != 'admin' %}
-    <p class="mt-3 text-sm text-slate-600">Contact the timetable officer to generate it.</p>
-    {% endif %}
+
+  <div class="grid gap-6 xl:grid-cols-2">
+    <article class="card p-5">
+      <h3 class="text-base font-semibold text-slate-900">Room-hour utilisation by venue</h3>
+      <p class="sr-only">{{ chart_summaries.venue }}</p>
+      <div class="mt-4 h-80"><canvas id="venue-chart" role="img" aria-label="{{ chart_summaries.venue }}"></canvas></div>
+      <table class="sr-only">
+        <caption>Room-hour utilisation by venue</caption>
+        <thead><tr><th scope="col">Venue</th><th scope="col">Booked hours</th><th scope="col">Utilisation %</th></tr></thead>
+        <tbody>{% for row in venue_rows %}<tr><td>{{ row.name }}</td><td>{{ row.hours }}</td><td>{{ row.percent }}</td></tr>{% endfor %}</tbody>
+      </table>
+    </article>
+
+    <article class="card p-5">
+      <h3 class="text-base font-semibold text-slate-900">Peak hours</h3>
+      <p class="sr-only">{{ chart_summaries.peak }}</p>
+      <div class="mt-4 h-80"><canvas id="peak-chart" role="img" aria-label="{{ chart_summaries.peak }}"></canvas></div>
+      <table class="sr-only">
+        <caption>Sessions in progress by hour and weekday</caption>
+        <thead><tr><th scope="col">Hour</th><th scope="col">Mon</th><th scope="col">Tue</th><th scope="col">Wed</th><th scope="col">Thu</th><th scope="col">Fri</th></tr></thead>
+        <tbody>{% for row in peak_rows %}<tr><td>{{ row.label }}</td><td>{{ row.mon }}</td><td>{{ row.tue }}</td><td>{{ row.wed }}</td><td>{{ row.thu }}</td><td>{{ row.fri }}</td></tr>{% endfor %}</tbody>
+      </table>
+    </article>
+
+    <article class="card p-5 xl:col-span-2">
+      <h3 class="text-base font-semibold text-slate-900">Seat-fit distribution</h3>
+      <p class="sr-only">{{ chart_summaries.fit }}</p>
+      <div class="mt-4 h-64"><canvas id="fit-chart" role="img" aria-label="{{ chart_summaries.fit }}"></canvas></div>
+      <table class="sr-only">
+        <caption>Allocations by seat-fit band</caption>
+        <thead><tr><th scope="col">Fit band</th><th scope="col">Allocations</th></tr></thead>
+        <tbody>{% for band in fit_bands %}<tr><td>{{ band.label }}</td><td>{{ band.count }}</td></tr>{% endfor %}</tbody>
+      </table>
+    </article>
   </div>
-  {% endif %}
 </section>
+
+<section class="mt-8" aria-labelledby="venues-heading">
+  <h2 id="venues-heading" class="text-lg font-semibold text-slate-900">Most and least used venues</h2>
+  <div class="mt-4 grid gap-6 lg:grid-cols-2">
+    <div class="card overflow-hidden">
+      <h3 class="border-b border-slate-200 px-4 py-3 text-sm font-semibold text-slate-900">Most used</h3>
+      <table class="w-full"><thead><tr><th class="table-th" scope="col">Venue</th><th class="table-th" scope="col">Booked hours</th><th class="table-th" scope="col">Utilisation</th></tr></thead>
+        <tbody>{% for row in most_used %}<tr class="border-t border-slate-100"><td class="table-td font-medium text-slate-900">{{ row.name }}</td><td class="table-td">{{ row.hours }}</td><td class="table-td">{{ row.percent }}%</td></tr>{% empty %}<tr><td class="table-td" colspan="3">No active venues.</td></tr>{% endfor %}</tbody></table>
+    </div>
+    <div class="card overflow-hidden">
+      <h3 class="border-b border-slate-200 px-4 py-3 text-sm font-semibold text-slate-900">Least used</h3>
+      <table class="w-full"><thead><tr><th class="table-th" scope="col">Venue</th><th class="table-th" scope="col">Booked hours</th><th class="table-th" scope="col">Utilisation</th></tr></thead>
+        <tbody>{% for row in least_used %}<tr class="border-t border-slate-100"><td class="table-td font-medium text-slate-900">{{ row.name }}</td><td class="table-td">{{ row.hours }}</td><td class="table-td">{{ row.percent }}%</td></tr>{% empty %}<tr><td class="table-td" colspan="3">No active venues.</td></tr>{% endfor %}</tbody></table>
+    </div>
+  </div>
+</section>
+
+{{ chart_data|json_script:"dashboard-chart-data" }}
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+{% if active_run %}
+<script>
+(function () {
+  const element = document.getElementById('dashboard-chart-data');
+  const canvas = document.getElementById('venue-chart');
+  if (!element || !canvas || typeof Chart === 'undefined') return;
+  const data = JSON.parse(element.textContent);
+  const palette = {
+    primary: '#1E3A8A', accent: '#0D9488', success: '#16A34A',
+    warning: '#D97706', danger: '#DC2626', text: '#334155', grid: '#E2E8F0'
+  };
+  Chart.defaults.color = palette.text;
+  Chart.defaults.font.family = 'Inter, ui-sans-serif, system-ui, sans-serif';
+
+  new Chart(canvas, {
+    type: 'bar',
+    data: {
+      labels: data.venue.labels,
+      datasets: [{
+        label: 'Room-hour utilisation (%)',
+        data: data.venue.values,
+        backgroundColor: palette.primary,
+        borderColor: palette.primary,
+        borderWidth: 1
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        x: {beginAtZero: true, max: 100, title: {display: true, text: 'Utilisation (%)'}, grid: {color: palette.grid}},
+        y: {title: {display: true, text: 'Venue'}, grid: {display: false}}
+      },
+      plugins: {
+        title: {display: true, text: 'Room-hour utilisation by venue'},
+        legend: {display: false},
+        tooltip: {callbacks: {label: function (context) {
+          return context.parsed.x + '% (' + data.venue.hours[context.dataIndex] + ' booked hours)';
+        }}}
+      }
+    }
+  });
+
+  const dayColours = [palette.primary, palette.accent, palette.success, palette.warning, palette.danger];
+  new Chart(document.getElementById('peak-chart'), {
+    type: 'bar',
+    data: {
+      labels: data.peak.hours,
+      datasets: data.peak.datasets.map(function (dataset, index) {
+        return {
+          label: dataset.label,
+          data: dataset.values,
+          backgroundColor: dayColours[index % dayColours.length],
+          borderColor: dayColours[index % dayColours.length],
+          borderWidth: 1
+        };
+      })
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        x: {stacked: false, title: {display: true, text: 'Hour'}, grid: {color: palette.grid}},
+        y: {beginAtZero: true, ticks: {precision: 0}, title: {display: true, text: 'Sessions in progress'}, grid: {color: palette.grid}}
+      },
+      plugins: {
+        title: {display: true, text: 'Sessions in progress by hour and weekday'},
+        tooltip: {mode: 'index', intersect: false}
+      }
+    }
+  });
+
+  new Chart(document.getElementById('fit-chart'), {
+    type: 'bar',
+    data: {
+      labels: data.fit.labels,
+      datasets: [{
+        label: 'Allocations',
+        data: data.fit.values,
+        backgroundColor: data.fit.colours,
+        borderColor: data.fit.colours,
+        borderWidth: 1
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        x: {title: {display: true, text: 'Seat-fit band'}, grid: {display: false}},
+        y: {beginAtZero: true, ticks: {precision: 0}, title: {display: true, text: 'Allocations'}, grid: {color: palette.grid}}
+      },
+      plugins: {
+        title: {display: true, text: 'Seat-fit distribution'},
+        legend: {display: false},
+        tooltip: {callbacks: {label: function (context) {
+          return context.parsed.y + ' allocations';
+        }}}
+      }
+    }
+  });
+})();
+</script>
+{% endif %}
 {% endblock %}
