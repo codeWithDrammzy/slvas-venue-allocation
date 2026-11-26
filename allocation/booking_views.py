@@ -9,14 +9,25 @@ from django.utils import timezone
 from django.views import View
 from django.views.generic import CreateView, ListView
 
-from accounts.mixins import LecturerRequiredMixin
+from django.db.models import Case, IntegerField, Q, Value, When
+
+from accounts.mixins import AdminRequiredMixin, LecturerRequiredMixin
 from courses.models import Course
-from venues.models import Facility, VenueType
+from venues.models import Facility, Venue, VenueType
 
 from .engine import DAY_END, DAY_START, DAYS, SessionData
 from .forms import BookingRequestForm
 from .models import BookingRequest, BookingStatus
-from .services import alternative_times, booking_suggestions, cancel_booking
+from .services import (
+    PlacementConflict,
+    alternative_times,
+    approve_booking,
+    booking_conflicts,
+    booking_suggestions,
+    cancel_booking,
+    reject_booking,
+    session_for_booking,
+)
 
 
 class BookingListView(LecturerRequiredMixin, ListView):
@@ -165,3 +176,108 @@ class BookingSuggestionsView(LecturerRequiredMixin, View):
             ]
             context["requested_start"] = start
         return render(request, "bookings/_suggestions.html", context)
+
+
+class BookingQueueView(AdminRequiredMixin, ListView):
+    """Pending-first queue with status filter, search and live conflict flags."""
+
+    model = BookingRequest
+    template_name = "bookings/booking_queue.html"
+    context_object_name = "requests"
+
+    def get_queryset(self):
+        self.status = self.request.GET.get("status", "")
+        self.q = self.request.GET.get("q", "").strip()
+        queryset = BookingRequest.objects.select_related(
+            "course", "lecturer", "venue"
+        ).annotate(
+            pending_first=Case(
+                When(status=BookingStatus.PENDING, then=Value(0)),
+                default=Value(1),
+                output_field=IntegerField(),
+            )
+        )
+        if self.status in BookingStatus.values:
+            queryset = queryset.filter(status=self.status)
+        if self.q:
+            queryset = queryset.filter(
+                Q(lecturer__username__icontains=self.q)
+                | Q(lecturer__first_name__icontains=self.q)
+                | Q(lecturer__last_name__icontains=self.q)
+                | Q(course__code__icontains=self.q)
+                | Q(course__title__icontains=self.q)
+            )
+        return queryset.order_by("pending_first", "date", "start_hour", "pk")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        rows = []
+        for booking in context["requests"]:
+            suggestions = []
+            if booking.status == BookingStatus.PENDING:
+                suggestions = [
+                    {
+                        "id": option.venue_id,
+                        "name": option.venue_name,
+                        "time": f"{option.start:02d}:00-{option.end:02d}:00",
+                        "score": f"{option.score:.2f}",
+                    }
+                    for option in booking_suggestions(
+                        booking.date,
+                        booking.start_hour,
+                        session_for_booking(booking),
+                        limit=5,
+                    )
+                ]
+            rows.append(
+                {
+                    "booking": booking,
+                    "suggestions": suggestions,
+                    "conflicts": booking_conflicts(booking),
+                }
+            )
+        context.update(
+            {
+                "rows": rows,
+                "statuses": BookingStatus.choices,
+                "status": self.status,
+                "q": self.q,
+            }
+        )
+        return context
+
+
+class BookingApproveView(AdminRequiredMixin, View):
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        booking = get_object_or_404(BookingRequest, pk=pk)
+        try:
+            venue = Venue.objects.get(pk=request.POST.get("venue", ""))
+            updated = approve_booking(
+                booking, venue, request.user, request.POST.get("note", "")
+            )
+            messages.success(
+                request,
+                f"Approved {updated.course.code} on {updated.date} in {venue.name}.",
+            )
+        except (Venue.DoesNotExist, ValueError, TypeError) as error:
+            messages.error(request, f"Booking was not approved: {error}")
+        except PlacementConflict as error:
+            messages.error(
+                request, "Booking was not approved: " + "; ".join(error.violations)
+            )
+        return redirect("bookings:queue")
+
+
+class BookingRejectView(AdminRequiredMixin, View):
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        booking = get_object_or_404(BookingRequest, pk=pk)
+        try:
+            reject_booking(booking, request.user, request.POST.get("note", ""))
+            messages.success(request, "Booking request rejected.")
+        except ValueError as error:
+            messages.error(request, str(error))
+        return redirect("bookings:queue")
