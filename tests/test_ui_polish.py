@@ -49,6 +49,10 @@ def _shared_checks(body):
     assert '<meta name="viewport"' in body
     assert 'favicon.svg' in body
     assert 'css/slv.css' in body
+    assert 'vendor/fonts/public-sans.css' in body
+    assert 'Public Sans' in body
+    assert 'vendor/fonts/inter.css' not in body
+    assert "'Inter'" not in body
     assert 'http://' not in body and 'https://' not in body
     parsed = _parse(body)
     assert len(parsed.ids) == len(set(parsed.ids)), 'duplicate element ids'
@@ -113,3 +117,57 @@ def test_small_text_uses_accessible_contrast_colours():
     assert 'text-success' not in combined
     assert 'text-teal-700' in combined
     assert 'text-green-700' in combined
+
+
+def test_public_sans_font_files_are_local_and_complete():
+    font_dir = ROOT / 'static/vendor/fonts'
+    css = (font_dir / 'public-sans.css').read_text(encoding='utf-8')
+
+    assert 'http://' not in css and 'https://' not in css
+    for weight in (400, 500, 600, 700):
+        filename = f'public-sans-{weight}.woff2'
+        assert (font_dir / filename).stat().st_size > 0
+        assert filename in css
+        assert f'font-weight: {weight}' in css
+
+
+def test_templates_and_css_have_no_inter_references():
+    sources = list((ROOT / 'templates').rglob('*.html'))
+    sources += list((ROOT / 'static/css').rglob('*.css'))
+    sources += list((ROOT / 'static/vendor/fonts').rglob('*.css'))
+    combined = '\n'.join(path.read_text(encoding='utf-8') for path in sources)
+
+    assert "'Inter'" not in combined
+    assert 'vendor/fonts/inter.css' not in combined
+    assert not list((ROOT / 'static/vendor/fonts').glob('inter-*'))
+
+
+def test_error_pages_use_public_sans(client):
+    response = client.get('/definitely-not-a-real-slvas-page/')
+    body = response.content.decode('utf-8', 'ignore')
+
+    assert response.status_code == 404
+    assert 'vendor/fonts/public-sans.css' in body
+    assert 'Public Sans' in body
+    assert 'vendor/fonts/inter.css' not in body
+    assert "'Inter'" not in body
+    assert 'bg-primary-dark' in body
+
+
+@pytest.mark.django_db
+def test_password_change_page_uses_new_design(officer_client):
+    response = officer_client.get(reverse('password_change'))
+    body = response.content.decode('utf-8', 'ignore')
+
+    assert response.status_code == 200
+    assert 'vendor/fonts/public-sans.css' in body
+    assert 'bg-primary-dark' in body
+    assert 'Choose a new password' in body
+
+
+def test_tailwind_config_and_component_layer_are_valid():
+    layouts = ('base.html', 'public/base.html', 'errors/base.html')
+    for name in layouts:
+        text = (ROOT / 'templates' / name).read_text(encoding='utf-8')
+        assert "'primary-dark': '#172E6B'" in text
+        assert '@layer components {' in text

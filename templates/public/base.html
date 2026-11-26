@@ -6,46 +6,50 @@
   <title>{% block title %}Student timetable{% endblock %} · SLVAS</title>
   <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
   <link rel="stylesheet" href="{% static 'css/slv.css' %}">
-  <link rel="stylesheet" href="{% static 'vendor/fonts/inter.css' %}">
+  <link rel="stylesheet" href="{% static 'vendor/fonts/public-sans.css' %}">
   <script src="{% static 'vendor/tailwind-play-cdn.js' %}"></script>
   <script>
     tailwind.config = {
       theme: {
         extend: {
           colors: {
-            primary: '#1E3A8A', accent: '#0D9488', success: '#16A34A',
-            warning: '#D97706', danger: '#DC2626', canvas: '#F8FAFC',
+            primary: '#1E3A8A', 'primary-dark': '#172E6B', accent: '#0D9488',
+            success: '#16A34A', warning: '#D97706', danger: '#DC2626',
+            canvas: '#F5F7FA',
           },
-          fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'] },
+          fontFamily: { sans: ['Public Sans', 'ui-sans-serif', 'system-ui', 'sans-serif'] },
         },
       },
     };
   </script>
   <style type="text/tailwindcss">
+  @layer components {
     .form-label { @apply block text-sm font-medium text-slate-900; }
     .form-input { @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20; }
     .btn-primary { @apply inline-flex items-center justify-center rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-900 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:ring-offset-2; }
     .btn-secondary { @apply inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-primary/30; }
-    .card { @apply rounded-lg border border-slate-200 bg-white shadow-sm; }
+    .card { @apply rounded-xl border border-slate-200 bg-white shadow-sm; }
+  }
   </style>
   {% block extra_head %}{% endblock %}
 </head>
 <body class="min-h-full bg-canvas font-sans text-slate-900 antialiased">
   <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary">Skip to content</a>
-  <header class="border-b border-slate-200 bg-white no-print">
-    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 lg:px-8">
+
+  <header class="border-b border-white/10 bg-primary-dark no-print">
+    <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 lg:px-8">
       <div class="flex items-center gap-3">
-        <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-sm font-semibold text-white">SL</span>
+        <span class="flex h-9 w-9 items-center justify-center rounded-lg border border-white/20 bg-white/10 text-sm font-semibold text-white">SL</span>
         <div>
-          <p class="text-sm font-semibold text-slate-900">Smart Lecture Venue Allocation System</p>
-          <p class="text-xs text-slate-600">Public student timetable</p>
+          <p class="text-sm font-semibold text-white">Smart Lecture Venue Allocation System</p>
+          <p class="text-xs text-blue-200">Public student timetable</p>
         </div>
       </div>
-      <a href="{% url 'login' %}" class="btn-secondary">Staff sign in</a>
+      <a href="{% url 'login' %}" class="inline-flex items-center rounded-lg border border-white/25 bg-white/10 px-4 py-2 text-sm font-medium text-white hover:bg-white/20 focus:outline-none focus:ring-2 focus:ring-white/50">Staff sign in</a>
     </div>
   </header>
 
-  <main id="main-content" class="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+  <main id="main-content" class="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
     {% block content %}{% endblock %}
   </main>
 

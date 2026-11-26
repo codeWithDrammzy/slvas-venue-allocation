@@ -5,7 +5,8 @@
 {% block content %}
 {% if not run %}
 <div class="card p-12 text-center">
-  <h1 class="text-xl font-semibold text-slate-900">Timetable not published yet</h1>
+  <p class="text-xs font-semibold uppercase tracking-wide text-teal-700">Public timetable</p>
+  <h1 class="mt-3 text-2xl font-semibold text-slate-900">Timetable not published yet</h1>
   <p class="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-slate-600">
     The timetable officer has not published a schedule. Please check again later.
   </p>
@@ -13,7 +14,8 @@
 {% else %}
 <div class="mb-6 flex flex-wrap items-start justify-between gap-4">
   <div>
-    <h1 class="text-2xl font-semibold text-slate-900">Student timetable</h1>
+    <p class="text-xs font-semibold uppercase tracking-wide text-teal-700">Public timetable</p>
+    <h1 class="mt-2 text-2xl font-semibold text-slate-900">Student timetable</h1>
     <p class="mt-1 text-sm text-slate-600">Published weekly schedule for the current timetable.</p>
   </div>
   <button type="button" class="btn-secondary no-print"
