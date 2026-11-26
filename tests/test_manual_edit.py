@@ -3,7 +3,7 @@
 import pytest
 from django.urls import reverse
 
-from allocation.engine import DAYS, DAY_START, DAY_END, find_clashes
+from allocation.engine import DAYS, DAY_END, DAY_START, check_placement, find_clashes
 from allocation.models import Allocation, TimetableRun
 from allocation.services import (
     PlacementConflict,
@@ -12,6 +12,8 @@ from allocation.services import (
     apply_manual_edit,
     placement_violations,
     recompute_run_metrics,
+    session_for_allocation,
+    venue_data,
 )
 from venues.models import Venue
 
@@ -22,17 +24,16 @@ def shared(generated_runs, db):
 
 
 def _session_for(allocation, admin_user):
-    from allocation.services import _session_from_request
-
-    return _session_from_request(
-        allocation.session_request, allocation.occurrence_index
-    )
+    return session_for_allocation(allocation)
 
 
 def _valid_target(allocation, admin_user):
     """Find a genuinely different slot with zero violations for this session."""
-    session = _session_for(allocation, admin_user)
-    for venue in Venue.objects.filter(is_active=True):
+    session = session_for_allocation(allocation)
+    existing = active_allocations()
+    ignore = allocation_result(allocation)
+    for venue in Venue.objects.filter(is_active=True).select_related("building"):
+        data = venue_data(venue)
         for day in DAYS:
             for start in range(DAY_START, DAY_END - session.duration_hours + 1):
                 if (
@@ -41,7 +42,7 @@ def _valid_target(allocation, admin_user):
                     and start == allocation.start_time
                 ):
                     continue
-                if not placement_violations(venue, session, day, start, ignore=allocation):
+                if not check_placement(data, session, day, start, existing, ignore=ignore):
                     return venue, day, start
     pytest.fail("No valid alternative slot found for the test placement")
 
