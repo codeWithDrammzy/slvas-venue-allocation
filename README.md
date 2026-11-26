@@ -1,7 +1,7 @@
 # Smart Lecture Venue Allocation System (SLVAS)
 
 **Student:** Yakubu Adam Adamu — MAAUN/23/CSC/0011  
-**Status:** Phase 7 complete (polish and handover). See `AGENTS.md` for the phase plan.
+**Status:** Phase 7 complete (polish and handover), with the Phase 6.5 UI redesign shipped. See `AGENTS.md` for the phase plan.
 
 SLVAS allocates lecture venues automatically using explicit rules, detects clashes
 instantly, explains every decision, and reports how well space is used. It replaces
@@ -51,18 +51,20 @@ definitions and reproduction commands are in `docs/evaluation.md`.
   placement. Unallocatable sessions keep a specific reason.
 - **Baseline:** unscored `first_fit_allocate()` for a read-only Smart vs First-Fit
   comparison on the dashboard.
-- **Timetable UI:** weekly grid by venue/lecturer/course, week selector, CSV export,
-  clash outlines, and detail popovers.
+- **Timetable UI:** weekly grid by venue/lecturer/course with a sticky day header
+  and time column, week selector, CSV export, clash outlines, legend, and a
+  sectioned detail dialog.
 - **Manual override:** live HTMX clash check with plain-English violations and
   scored alternatives; clashing saves are blocked server-side in a transaction.
 - **Bookings:** lecturer extra-class requests with live free-venue suggestions;
   admin approve/reject queue; approved classes appear on the grid in their week.
-- **Analytics:** KPI cards, utilisation/peak-hour/fit charts, most/least used venues,
-  and the comparison panel.
+- **Analytics:** connected KPI strip, utilisation/peak-hour/fit charts, most/least
+  used venues, and the comparison panel.
 - **Public student timetable:** `/public/` shows only course code, title, venue,
   building, day and time; GET-only, print stylesheet, no staff-only fields.
 - **Polish and handover:** custom 403/404/500 pages, offline vendored assets,
-  accessible forms and focus rings, password change, environment-based config.
+  accessible forms and focus rings, password change, environment-based config,
+  and a token/component design system documented in `docs/design/`.
 
 ## Tech stack
 
@@ -176,6 +178,8 @@ LVAS/
 - `docs/evaluation.md` — measured results and exact reproduction commands
 - `docs/demo_script.md` — 7-minute defence walkthrough
 - `docs/ui_audit.md` — screen-by-screen empty/error/loading audit
+- `docs/design/design_system.md` — palette, type scale, components and contrast ratios
+- `docs/design/conformance.md` — item-by-item redesign conformance with file references
 - `docs/security_notes.md` — environment config, CSRF, `check --deploy` reasoning
 - `docs/limitations.md` — honest MVP limits and future work
 - `docs/results/` — committed comparison and weight-sensitivity data
@@ -189,22 +193,23 @@ and multi-campus support are out of scope. See `docs/limitations.md`.
 
 ## Screenshots
 
-Captured at 1440×850 from the offline demo and stored in `docs/screenshots/`.
-They show the Phase 6.5 refresh: self-hosted Public Sans, the deep-blue/`#F5F7FA`
-token set, and the restyled public, error and account screens.
+Captured at 1440px width from the offline demo and stored in `docs/screenshots/`.
+They show the shipped Phase 6.5 redesign: self-hosted Public Sans, the ink/cobalt/
+`#F4F6FA` token set, the shared component layer, and the restyled staff and public
+screens.
 
 | Filename | Screen |
 |---|---|
-| `01-login.png` | Sign-in page |
-| `02-dashboard.png` | Admin dashboard: KPI cards and charts |
-| `03-timetable-grid.png` | Weekly grid by venue with coloured blocks |
-| `04-allocation-detail.png` | Timetable block detail popover (“Why this venue?”) |
-| `05-clash-check.png` | Manual edit dialog with live clash feedback and alternatives |
+| `01-login.png` | Split-panel sign-in page |
+| `02-dashboard.png` | Admin dashboard: connected KPI strip, charts and comparison run |
+| `03-timetable-by-venue.png` | Weekly grid by venue with GST101 blocks in the 500-seat hall |
+| `04-timetable-by-lecturer.png` | Weekly grid by lecturer |
+| `05-manual-edit-clash.png` | Manual edit dialog with live clash feedback and alternatives |
 | `06-booking-queue.png` | Admin approval queue |
-| `09-public-timetable.png` | Public student timetable (by course / by venue) |
-| `11-manual-edit-dialog.png` | Manual allocation edit form |
-| `12-venues-list.png` | Venues list with search and filters |
-| `13-course-form.png` | Course form with labelled, accessible fields |
+| `07-venues-list.png` | Venues list with search and filters |
+| `08-course-form.png` | Course form with sectioned, labelled fields |
+| `09-public-timetable.png` | Public student timetable |
 
 The full token list and contrast ratios are in `docs/design/design_system.md`;
-the screen-by-screen accessibility record is in `docs/ui_audit.md`.
+the item-by-item conformance record is in `docs/design/conformance.md`, and the
+screen-by-screen accessibility record is in `docs/ui_audit.md`.

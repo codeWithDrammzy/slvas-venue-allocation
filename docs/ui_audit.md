@@ -1,4 +1,4 @@
-# UI and accessibility audit (Phase 7 + Phase 6.5 refresh)
+# UI and accessibility audit (Phase 7 + Phase 6.5 redesign)
 
 Audit scope: every rendered list, form, timetable, public and error screen.
 `E` = empty state, `Err` = error state (field errors and/or global toast),
@@ -8,22 +8,22 @@ Audit scope: every rendered list, form, timetable, public and error screen.
 
 | Screen (template) | E | Err | Load | Notes |
 |---|---|---|---|---|
-| Sign in (`registration/login.html`) | n/a | Yes | Yes | Field/form errors in an alert; submit button shows “Working…”. Public Sans self-hosted font. |
-| Admin dashboard (`dashboard/home.html`) | Yes | Yes | Yes | Empty run card; comparison has its own spinner plus global HTMX indicator. Canvas `#F5F7FA`, 12px cards. |
-| Lecturer dashboard (`dashboard/lecturer.html`) | Yes | Yes | Yes | Empty published message; global indicator and form submit state. |
-| Timetable (`timetable/timetable.html`) | Yes | Yes | Yes | Empty/active states, generate confirmation modal, HTMX spinner, conflict badges. |
-| Venues list (`venues/venue_list.html`) | Yes | Yes | Yes | Filter-specific empty message; submit state on POST forms. |
-| Venue form (`venues/venue_form.html`) | n/a | Yes | Yes | Field-level errors; submit state. |
+| Sign in (`registration/login.html`) | n/a | Yes | Yes | Split ink-900 brand panel and form card; field/form errors in an alert; submit shows “Working…”. |
+| Admin dashboard (`dashboard/home.html`) | Yes | Yes | Yes | Empty run card; connected KPI strip, chart cards and comparison panel with its own spinner. |
+| Lecturer dashboard (`dashboard/lecturer.html`) | Yes | Yes | Yes | Empty published message; connected KPI strip and global indicator. |
+| Timetable (`timetable/timetable.html`) | Yes | Yes | Yes | Week stepper, segmented views, sticky grid, legend, sectioned detail dialog, generate confirmation and clash badges. |
+| Venues list (`venues/venue_list.html`) | Yes | Yes | Yes | Filter-specific empty message; toolbar, sticky table header and "Showing X-Y of N" footer. |
+| Venue form (`venues/venue_form.html`) | n/a | Yes | Yes | Sectioned fields with helper/error text and sticky action bar. |
 | Buildings & facilities (`venues/setup_list.html`) | Yes | Yes | Yes | Empty list card; submit state. |
-| Courses list (`courses/course_list.html`) | Yes | Yes | Yes | Role-aware empty message; submit state. |
-| Course form (`courses/course_form.html`) | n/a | Yes | Yes | Field-level errors; submit state. |
+| Courses list (`courses/course_list.html`) | Yes | Yes | Yes | Role-aware empty message; toolbar and showing footer. |
+| Course form (`courses/course_form.html`) | n/a | Yes | Yes | Two-column course section, session request fields, sticky actions. |
 | Course detail / delete (`courses/course_detail.html`, `course_confirm_delete.html`) | Yes | Yes | Yes | Missing session-request empty state; destructive confirmation; submit state. |
-| Booking list (`bookings/booking_list.html`) | Yes | Yes | Yes | Empty list card; submit state. |
-| Booking form (`bookings/booking_form.html`) | n/a | Yes | Yes | Field errors, live suggestions and “no suitable venue” message; submit state. |
-| Booking queue (`bookings/booking_queue.html`) | Yes | Yes | Yes | Empty review card; approve/reject submit state. |
-| Public timetable (`public/timetable.html`) | Yes | Yes | Yes | Branded `primary-dark` header, centred card, GET-only, same field whitelist, print-friendly. |
-| Change password (`registration/password_change_form.html`, `password_change_done.html`) | n/a | Yes | Yes | Settings-style card with a `primary-dark` header strip, guidance panel, built-in validation errors and submit state. |
-| 403 / 404 / 500 (`errors/`) | n/a | Yes | n/a | Branded `primary-dark` header, large muted numeric code, single centred card and up to two actions. |
+| Booking list (`bookings/booking_list.html`) | Yes | Yes | Yes | Empty list card; shared table component. |
+| Booking form (`bookings/booking_form.html`) | n/a | Yes | Yes | Sectioned fields, live free-venue suggestions, "no suitable venue" message and submit state. |
+| Booking queue (`bookings/booking_queue.html`) | Yes | Yes | Yes | Empty review card; filter toolbar and approve/reject submit state. |
+| Public timetable (`public/timetable.html`) | Yes | Yes | Yes | Slim ink-900 header, shared `tt-*` blocks and legend; GET-only, unchanged field whitelist, print stylesheet. |
+| Change password (`registration/password_change_form.html`, `password_change_done.html`) | n/a | Yes | Yes | Shared `.form-section` / `.form-stack` / `.form-actions` layout with built-in validation errors. |
+| 403 / 404 / 500 (`errors/`) | n/a | Yes | n/a | Shared public header, muted numeric code and two recovery actions. |
 
 ## Fixes made in Phase 7
 
@@ -31,47 +31,39 @@ Audit scope: every rendered list, form, timetable, public and error screen.
 |---|---|
 | No favicon | Added `static/favicon.svg`, linked in every layout. |
 | No page-specific titles / viewport | All layouts set `<title>Page · SLVAS</title>` and a viewport meta tag. |
-| External CDN URLs in templates | Replaced with `{% static %}` references to vendored assets; grep for `http(s)://` in templates is clean. |
-| No visible keyboard focus ring | Added a global `:focus-visible` outline in `static/css/slv.css`; existing control focus rings retained. |
-| Small accent/success text below 4.5:1 | Replaced `text-accent` (`#0D9488`, 3.74:1) with `text-teal-700` (`#0F766E`, 5.47:1) and `text-success` (`#16A34A`, 3.30:1) with `text-green-700` (`#15803D`, 5.02:1). Badge colours already use 800-level text on 50-level backgrounds (≥ 7:1). |
-| Missing loading state on ordinary forms | A submit listener in `templates/base.html` disables the submit button and shows “Working…”; HTMX forms keep their own indicators and are skipped. |
-| Duplicate `id="generate-modal"` on the empty timetable | Generate controls now render only once: in the top bar when a run exists, otherwise in the empty state. Tests assert unique ids on rendered pages. |
-| No print layout for the public timetable | Added a landscape print stylesheet and “Print / Save as PDF” button. |
-| Icon-only buttons without names | Dismiss-message button, grid blocks and canvas charts have `aria-label`; tests check every labelled control and unique ids. |
+| External CDN URLs in templates | Replaced with `{% static %}` references to vendored assets; grep for `http(s)://` in templates and CSS is clean. |
+| No visible keyboard focus ring | Added `:focus-visible` in `static/css/slv.css` and control focus rings in `components.css`. |
+| Small accent/success text below 4.5:1 | Replaced the old low-contrast teal/green text with cobalt-hover, success, warning and danger text on matching soft fills. The smallest recorded pair is 4.72:1; full table in `docs/design/design_system.md`. |
+| Missing loading state on ordinary forms | A submit listener disables the submit button and shows "Working…"; HTMX forms keep their indicators. |
+| Duplicate `id="generate-modal"` on the empty timetable | Generate controls render only once; tests assert unique ids on rendered pages. |
+| No print layout for the public timetable | Added a landscape print stylesheet and "Print / Save as PDF" button. |
+| Icon-only buttons without names | Dismiss button, grid blocks and charts have `aria-label`; tests check labels and unique ids. |
 
-## Phase 6.5 refresh
+## Phase 6.5 main redesign
 
 | Area | Change |
 |---|---|
-| Font | Replaced the previous vendored font set with four self-hosted Public Sans woff2 files and `public-sans.css`. No template, CSS or document declares the old font family. |
-| Tokens | Added `primary-dark` (`#172E6B`), moved canvas to `#F5F7FA`, and standardised cards on a 12px radius. Full tokens and contrast ratios are in `docs/design/design_system.md`. |
-| Public timetable | New slim brand band, eyebrow label, centred `max-w-6xl` content and consistent card styles. The whitelist of course code, title, venue, building, day and time is unchanged; staff fields, popovers and the unallocated panel remain absent. |
-| Error pages | Brand band, large numeric code, one-sentence explanation and the same two recovery actions. Exact 403/404/500 copy is preserved. |
-| Password pages | Settings-style card with header strip, guidance panel, clear actions and consistent focus states. |
-| Documentation | `README.md`, `docs/architecture.md`, `AGENTS.md` and this audit now name Public Sans; design-system tokens and contrast table are centralised in `docs/design/design_system.md`. |
+| Architecture | Raw values live in `static/css/tokens.css`; all shared component rules live in `static/css/components.css`. The three layouts link both files and no longer duplicate rules in `<style type="text/tailwindcss">` blocks; there is no `@layer components` or `@apply`. |
+| Palette | Replaced the earlier `#172E6B` / `#F5F7FA` draft with the required tokens: ink `#0E1A33` / `#1B2B4D`, muted `#55627A`, cobalt `#2B4FD8` / `#2342B8` / `#EAEFFD`, page `#F4F6FA`, line `#E2E7EF`, text `#0F1A2E`, success `#17784A`, warning `#A15C07`, danger `#B42318`, teal `#0E8A8A` for chart fills only. |
+| Shell | Fixed 248px ink sidebar with brand, two nav groups, sprite icons, active indicator, pending badge and initials avatar; page header inside the content area; off-canvas drawer below 1024px. |
+| Components | Shared buttons, inputs, badges with dot, 44px sticky-header tables, dialogs, toasts, empty states, connected KPI strip, sectioned forms with sticky actions, and timetable grid rules. |
+| Timetable | Sticky day header and time column, 56px rows, hairlines, tinted blocks with a 3px accent bar and ellipsis truncation, manual pencil marker, dashed extra classes, legend and sectioned detail dialog. |
+| Font and type | Self-hosted Public Sans woff2 only; 24/32 page title, 16/24 section title, 14/20 body, 12/16 small, 32/36 tabular KPI numerals. Copy is sentence case with icon-only chevrons. |
+| Motion | Dialog and toast transitions are 150ms, hovers 120ms; nothing animates on page load and `prefers-reduced-motion` disables motion. |
+| Documentation | `README.md`, `docs/design/design_system.md`, `docs/design/conformance.md` and this audit describe the shipped palette and components. Screenshots were recaptured at 1440px width. |
 
 ## Verification
 
-`python -m pytest -q tests/test_ui_polish.py tests/test_public_timetable.py
-tests/test_error_pages.py` covers unique ids, labels, no external asset URLs,
-accessible contrast colour usage, the single generate control, self-hosted Public
-Sans assets, and the public field whitelist.
-
-A headless Chrome load of `/public/` was also run with
-`--host-resolver-rules="MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1"`.
-The page rendered, and its network log showed only page-origin requests to
-`/static/...` (Tailwind, HTMX-ready CSS, Public Sans CSS and favicon); no external
-font or script host was contacted. The four woff2 files are verified locally by
-`tests/test_ui_polish.py` and are served from `/static/vendor/fonts/`. The only
-`http` string in the resulting DOM was a license comment inside the locally
-generated Tailwind CSS, not a network request.
-
-Tailwind CSS compiled cleanly only after two syntax fixes: the JS config quotes
-`'primary-dark'`, and the custom `@apply` rules are wrapped in
-`@layer components`. The computed public header is `rgb(23, 46, 107)` and the
-computed body font is `"Public Sans", ui-sans-serif, system-ui, sans-serif`;
-a regression test checks both source invariants.
-
-Text contrast was recalculated for the refreshed tokens; the smallest passing
-ratios are 5.47:1 for teal labels and 5.02:1 for green labels on white. The full
-table is in `docs/design/design_system.md`.
+- `python -m pytest -q` covers the full suite, including
+  `tests/test_ui_polish.py` (shared CSS links, token values, sentence-case copy,
+  reduced motion, palette contrast and the absence of old font/CSS references).
+- `git grep -n -E "https?://" -- templates/ static/css/` returns no matches.
+- A headless Chrome load at 1440px confirmed the computed sidebar/header
+  background is `rgb(14, 26, 51)`, the page surface is `rgb(244, 246, 250)`
+  and the computed body font is `"Public Sans", ui-sans-serif, system-ui,
+  sans-serif`. Offline request logs showed only page-origin `/static/...` loads.
+- Every text pair in `docs/design/design_system.md` and all eight timetable
+  block palette pairs are ≥ 4.5:1; the smallest is warning text on warning-soft
+  at 4.72:1. `tests/test_ui_polish.py` recomputes the block pairs.
+- `docs/design/conformance.md` records all 14 redesign items as `Done` with
+  file and line references.
