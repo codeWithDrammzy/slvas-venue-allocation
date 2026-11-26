@@ -180,6 +180,7 @@ LVAS/
 - `docs/ui_audit.md` — screen-by-screen empty/error/loading audit
 - `docs/design/design_system.md` — palette, type scale, components and contrast ratios
 - `docs/design/conformance.md` — item-by-item redesign conformance with file references
+- `docs/design/redesign_proof.md` — final commands, screenshots and test-change record
 - `docs/security_notes.md` — environment config, CSRF, `check --deploy` reasoning
 - `docs/limitations.md` — honest MVP limits and future work
 - `docs/results/` — committed comparison and weight-sensitivity data
