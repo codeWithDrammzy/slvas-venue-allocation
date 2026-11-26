@@ -106,70 +106,7 @@
   {% endif %}
 </section>
 
-<section aria-labelledby="grid-heading" class="card overflow-x-auto">
-  <h2 id="grid-heading" class="sr-only">Weekly grid</h2>
-  <div class="min-w-[980px] grid gap-px bg-slate-200"
-       style="grid-template-columns: 4.5rem repeat(5, minmax(9rem, 1fr)); grid-auto-rows: 3.25rem;">
-    <div class="z-10 bg-slate-50 px-2 py-2 text-xs font-semibold uppercase tracking-wide text-slate-600"
-         style="grid-column: 1; grid-row: 1;">Time</div>
-    {% for day in days %}
-    <div class="z-10 bg-slate-50 px-3 py-2 text-center text-xs font-semibold uppercase tracking-wide text-slate-600"
-         style="grid-column: {{ day.column }}; grid-row: 1;">{{ day.label }}</div>
-    {% endfor %}
-
-    {% for hour in hours %}
-    <div class="bg-white px-2 py-3 text-right text-xs font-medium text-slate-600"
-         style="grid-column: 1; grid-row: {{ hour.row }};">{{ hour.label }}</div>
-    {% for day in days %}
-    <div class="bg-white" style="grid-column: {{ day.column }}; grid-row: {{ hour.row }};"></div>
-    {% endfor %}
-    {% endfor %}
-
-    {% for block in blocks %}
-    <button type="button" data-detail-open
-            class="relative z-10 flex flex-col items-start justify-center overflow-hidden rounded px-2 py-1 text-left focus:outline-none focus:ring-2 focus:ring-primary/60
-                   {% if block.conflicts %}border-2 border-danger{% elif block.is_booking %}border-2 border-dashed border-primary{% else %}border border-black/10{% endif %}
-                   {{ block.background }} {{ block.text_colour }}"
-            style="grid-column: {{ block.grid_column }}; grid-row: {{ block.grid_row }};"
-            title="{% if block.is_booking %}Extra class · {{ block.date_label }} · {% endif %}{{ block.code }} — {{ block.secondary }} — {{ block.time }}"
-            aria-label="{% if block.is_booking %}Extra class on {{ block.date_label }}, {% endif %}{{ block.code }}, {{ block.secondary }}, {{ block.time }}. Show details."
-            data-code="{{ block.code }}"
-            data-title="{{ block.title }}"
-            data-lecturer="{{ block.lecturer }}"
-            data-venue="{{ block.venue }}"
-            data-building="{{ block.building }}"
-            data-capacity="{{ block.capacity }}"
-            data-expected="{{ block.expected }}"
-            data-time="{% if block.is_booking %}{{ block.date_label }} · {% endif %}{{ block.day_label }} {{ block.time }}"
-            data-score="{{ block.score }}"
-            data-explanation="{{ block.explanation }}"
-            data-id="{{ block.id }}"
-            data-venue-id="{{ block.venue_id }}"
-            data-day="{{ block.day }}"
-            data-start="{{ block.start }}"
-            data-end="{{ block.end }}"
-            data-date="{{ block.date_label }}"
-            data-booking="{% if block.is_booking %}true{% else %}false{% endif %}"
-            data-can-edit="{% if block.can_edit %}true{% else %}false{% endif %}"
-            data-conflicts="{{ block.conflicts|join:'; ' }}"
-            data-manual="{% if block.is_manual %}true{% else %}false{% endif %}">
-      <span class="w-full truncate text-xs font-semibold">{{ block.code }}</span>
-      {% if block.is_booking %}
-      <span class="w-full truncate text-[11px] font-medium">Extra class · {{ block.date_label }}</span>
-      {% else %}
-      <span class="w-full truncate text-[11px]">{{ block.secondary }}</span>
-      {% endif %}
-      <span class="w-full truncate text-[10px] opacity-80">{{ block.time }}</span>
-      {% if block.conflicts %}<span class="w-full truncate text-[9px] font-semibold text-red-800">Conflicts with timetable</span>{% endif %}
-      {% if block.is_manual %}<span class="absolute right-1 top-1 rounded bg-white/80 px-1 text-[9px] font-semibold uppercase">Manual</span>{% endif %}
-    </button>
-    {% empty %}
-    <p class="col-span-full bg-white p-10 text-center text-sm text-slate-600">
-      No sessions scheduled for this selection.
-    </p>
-    {% endfor %}
-  </div>
-</section>
+{% include "timetable/_week_grid.html" %}
 
 <section aria-labelledby="unallocated-heading" class="card mt-6 overflow-hidden">
   <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
