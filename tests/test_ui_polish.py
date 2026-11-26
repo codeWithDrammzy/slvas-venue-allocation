@@ -112,11 +112,26 @@ def test_dashboard_has_unique_ids_and_empty_state_support(officer_client):
 def test_small_text_uses_accessible_contrast_colours():
     templates = (ROOT / 'templates').rglob('*.html')
     combined = '\n'.join(path.read_text(encoding='utf-8') for path in templates)
+    css = (ROOT / 'static/css/components.css').read_text(encoding='utf-8')
+    tokens = (ROOT / 'static/css/tokens.css').read_text(encoding='utf-8')
+    design = (ROOT / 'docs/design/design_system.md').read_text(encoding='utf-8')
+    sources = combined + css + tokens
 
     assert 'text-accent' not in combined
     assert 'text-success' not in combined
-    assert 'text-teal-700' in combined
-    assert 'text-green-700' in combined
+    assert 'text-teal-700' not in combined
+    assert 'text-green-700' not in combined
+    assert '#0D9488' not in sources
+    assert '#16A34A' not in sources
+    assert '--teal: #0E8A8A' in tokens
+    assert '--success: #17784A' in tokens
+    assert '.kpi-value.success { color: var(--success); }' in css
+    assert '.kpi-value.danger { color: var(--danger); }' in css
+    assert '.delta-good { color: var(--success); font-weight: 600; }' in css
+    assert '.delta-bad { color: var(--danger); font-weight: 600; }' in css
+    assert '| `#17784A` success | `#E7F4EC` soft | 4.85:1 |' in design
+    assert '| `#A15C07` warning | `#FDF3E3` soft | 4.72:1 |' in design
+    assert '| `#2342B8` info | `#EAEFFD` soft | 7.18:1 |' in design
 
 
 def test_public_sans_font_files_are_local_and_complete():
@@ -151,7 +166,11 @@ def test_error_pages_use_public_sans(client):
     assert 'Public Sans' in body
     assert 'vendor/fonts/inter.css' not in body
     assert "'Inter'" not in body
-    assert 'bg-primary-dark' in body
+    assert 'css/tokens.css' in body
+    assert 'css/components.css' in body
+    assert 'public-header' in body
+    assert 'error-code' in body
+    assert 'bg-primary-dark' not in body
 
 
 @pytest.mark.django_db
@@ -161,13 +180,78 @@ def test_password_change_page_uses_new_design(officer_client):
 
     assert response.status_code == 200
     assert 'vendor/fonts/public-sans.css' in body
-    assert 'bg-primary-dark' in body
+    assert 'css/components.css' in body
+    assert 'form-section' in body
+    assert 'form-stack' in body
+    assert 'form-actions' in body
     assert 'Choose a new password' in body
+    assert 'bg-primary-dark' not in body
 
 
 def test_tailwind_config_and_component_layer_are_valid():
     layouts = ('base.html', 'public/base.html', 'errors/base.html')
     for name in layouts:
         text = (ROOT / 'templates' / name).read_text(encoding='utf-8')
-        assert "'primary-dark': '#172E6B'" in text
-        assert '@layer components {' in text
+        assert 'css/tokens.css' in text
+        assert 'css/components.css' in text
+        assert '@layer components' not in text
+        assert '@apply' not in text
+
+    base = (ROOT / 'templates/base.html').read_text(encoding='utf-8')
+    assert "'primary-hover': '#2342B8'" in base
+    assert "'primary-soft': '#EAEFFD'" in base
+    assert "'primary-dark': '#1B2B4D'" in base
+    assert "['Public Sans', 'ui-sans-serif', 'system-ui', 'sans-serif']" in base
+
+    components = (ROOT / 'static/css/components.css').read_text(encoding='utf-8')
+    for selector in (
+        '.btn-primary {',
+        '.card {',
+        '.data-table th {',
+        '.dialog-header {',
+        '.toast,',
+        '.empty-state {',
+        '.kpi-strip {',
+        '.timetable-grid {',
+    ):
+        assert selector in components
+    assert '.print-full .timetable-grid' in (ROOT / 'static/css/slv.css').read_text(encoding='utf-8')
+
+
+def test_shared_copy_uses_sentence_case_and_no_arrow_glyphs():
+    combined = '\n'.join(
+        path.read_text(encoding='utf-8') for path in (ROOT / 'templates').rglob('*.html')
+    )
+
+    assert 'uppercase' not in combined
+    assert 'tracking-widest' not in combined
+    assert '&rarr;' not in combined
+    assert '→' not in combined
+    for stale_class in (
+        'bg-primary-dark',
+        'text-blue-',
+        'text-amber-',
+        'text-green-',
+        'text-red-',
+        'bg-green-',
+        'bg-amber-',
+    ):
+        assert stale_class not in combined
+
+
+def test_redesign_components_are_wired_into_templates():
+    home = (ROOT / 'templates/dashboard/home.html').read_text(encoding='utf-8')
+    lecturer = (ROOT / 'templates/dashboard/lecturer.html').read_text(encoding='utf-8')
+    week_grid = (ROOT / 'templates/timetable/_week_grid.html').read_text(encoding='utf-8')
+    timetable = (ROOT / 'templates/timetable/timetable.html').read_text(encoding='utf-8')
+    public = (ROOT / 'templates/public/timetable.html').read_text(encoding='utf-8')
+
+    assert 'kpi-strip' in home
+    assert 'kpi-strip' in lecturer
+    assert 'grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4' not in home
+    assert 'grid-auto-rows: 56px' in week_grid
+    assert '--block-bg:' in week_grid
+    assert '--block-accent:' in week_grid
+    assert 'data-detail-open' in week_grid
+    assert 'tt-legend' in timetable
+    assert 'tt-legend' in public

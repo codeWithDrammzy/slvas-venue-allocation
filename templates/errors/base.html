@@ -10,6 +10,17 @@
   <link rel="stylesheet" href="{% static 'css/components.css' %}">
   <link rel="stylesheet" href="{% static 'vendor/fonts/public-sans.css' %}">
   <script src="{% static 'vendor/tailwind-play-cdn.js' %}"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Public Sans', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
 </head>
 <body>
   {% include "partials/icons.svg" %}
