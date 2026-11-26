@@ -43,25 +43,18 @@
   </script>
   <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
 
-  <style>
-    .user-menu summary { list-style: none; cursor: pointer; }
-    .user-menu summary::-webkit-details-marker { display: none; }
-    .htmx-indicator { display: none; }
-    .htmx-request .htmx-indicator,
-    .htmx-request.htmx-indicator { display: inline-flex; }
-  </style>
   <style type="text/tailwindcss">
   @layer components {
     .form-label { @apply block text-sm font-medium text-slate-900; }
-    .form-input { @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20; }
-    .form-checkbox { @apply h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary/30; }
+    .form-input { @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900; }
+    .form-checkbox { @apply h-4 w-4 rounded border-slate-300; }
     .form-checkbox-list li { @apply flex items-center gap-2 py-1 text-sm text-slate-600; }
-    .form-checkbox-list input { @apply h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary/30; }
+    .form-checkbox-list input { @apply h-4 w-4 rounded border-slate-300; }
     .form-help { @apply mt-1.5 text-xs leading-relaxed text-slate-600; }
     .form-error { @apply mt-1.5 text-xs text-danger; }
-    .btn-primary { @apply inline-flex items-center justify-center rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-900 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:ring-offset-2; }
-    .btn-secondary { @apply inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-primary/30; }
-    .btn-danger { @apply inline-flex items-center justify-center rounded-lg bg-danger px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-danger/40 focus:ring-offset-2; }
+    .btn-primary { @apply inline-flex items-center justify-center rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white; }
+    .btn-secondary { @apply inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700; }
+    .btn-danger { @apply inline-flex items-center justify-center rounded-lg bg-danger px-4 py-2.5 text-sm font-semibold text-white; }
     .badge-active { @apply inline-flex items-center rounded-full bg-green-50 px-2.5 py-1 text-xs font-medium text-green-800; }
     .badge-inactive { @apply inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600; }
     .badge-info { @apply inline-flex items-center rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-800; }
@@ -74,129 +67,113 @@
   </style>
   {% block extra_head %}{% endblock %}
 </head>
-<body class="h-full bg-canvas font-sans text-slate-900 antialiased"
-      hx-indicator="#global-indicator"
+<body hx-indicator="#global-indicator"
       hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
 
   {% include "partials/icons.svg" %}
 
-  <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary">Skip to content</a>
+  <a href="#main-content" class="skip-link">Skip to content</a>
 
   {% if user.is_authenticated %}
-  <aside class="hidden md:fixed md:inset-y-0 md:left-0 md:flex md:w-64 md:flex-col bg-primary text-white" aria-label="Sidebar">
-    <div class="flex h-16 items-center border-b border-white/10 px-6">
-      <span class="text-lg font-semibold tracking-tight">SLVAS</span>
+  <aside class="sidebar" id="app-sidebar" aria-label="Sidebar">
+    <div class="sidebar-brand">
+      <span class="brand-mark" aria-hidden="true">SL</span>
+      <div>
+        <strong>SLVAS</strong>
+        <small>Timetable workspace</small>
+      </div>
     </div>
 
-    <nav class="flex-1 space-y-1 px-3 py-6" aria-label="Main navigation">
-      <a href="/" aria-current="{% if request.path == '/' %}page{% else %}false{% endif %}"
-         class="flex items-center gap-3 rounded-md border-l-2 px-3 py-2.5 text-sm font-medium {% if request.path == '/' %}border-accent bg-white/10 text-white{% else %}border-transparent text-blue-100 hover:bg-white/10 hover:text-white{% endif %}">
-        <svg class="icon" aria-hidden="true"><use href="#icon-dashboard"></use></svg>
-        <span>Dashboard</span>
-      </a>
+    <nav class="sidebar-nav" aria-label="Main navigation">
+      <div class="nav-group">
+        <p class="nav-label">Workspace</p>
+        <a href="{% url 'dashboard' %}" class="nav-link" aria-current="{% if request.path == '/' %}page{% else %}false{% endif %}">
+          <svg class="icon" aria-hidden="true"><use href="#icon-dashboard"></use></svg>
+          <span>Dashboard</span>
+        </a>
+        <a href="{% url 'timetable:home' %}" class="nav-link" aria-current="{% if '/timetable/' in request.path %}page{% else %}false{% endif %}">
+          <svg class="icon" aria-hidden="true"><use href="#icon-calendar"></use></svg>
+          <span>Timetable</span>
+        </a>
+        {% if user.role == 'admin' %}
+        <a href="{% url 'venues:list' %}" class="nav-link" aria-current="{% if '/venues/' in request.path %}page{% else %}false{% endif %}">
+          <svg class="icon" aria-hidden="true"><use href="#icon-building"></use></svg>
+          <span>Venues</span>
+        </a>
+        {% endif %}
+        <a href="{% url 'courses:list' %}" class="nav-link" aria-current="{% if '/courses/' in request.path %}page{% else %}false{% endif %}">
+          <svg class="icon" aria-hidden="true"><use href="#icon-book"></use></svg>
+          <span>Courses</span>
+        </a>
+        <a href="{% if user.role == 'admin' %}{% url 'bookings:queue' %}{% else %}{% url 'bookings:list' %}{% endif %}"
+           class="nav-link" aria-current="{% if '/bookings/' in request.path %}page{% else %}false{% endif %}">
+          <svg class="icon" aria-hidden="true"><use href="#icon-ticket"></use></svg>
+          <span>Bookings</span>
+          {% if user.role == 'admin' and pending_booking_count %}<span class="nav-badge num" aria-label="{{ pending_booking_count }} pending requests">{{ pending_booking_count }}</span>{% endif %}
+        </a>
+      </div>
 
-      <a href="{% url 'timetable:home' %}" aria-current="{% if '/timetable/' in request.path %}page{% else %}false{% endif %}"
-         class="flex items-center gap-3 rounded-md border-l-2 px-3 py-2.5 text-sm font-medium {% if '/timetable/' in request.path %}border-accent bg-white/10 text-white{% else %}border-transparent text-blue-100 hover:bg-white/10 hover:text-white{% endif %}">
-        <svg class="icon" aria-hidden="true"><use href="#icon-calendar"></use></svg>
-        <span>Timetable</span>
-      </a>
-
-      {% if user.role == 'admin' %}
-      <a href="{% url 'venues:list' %}" aria-current="{% if '/venues/' in request.path %}page{% else %}false{% endif %}"
-         class="flex items-center gap-3 rounded-md border-l-2 px-3 py-2.5 text-sm font-medium {% if '/venues/' in request.path %}border-accent bg-white/10 text-white{% else %}border-transparent text-blue-100 hover:bg-white/10 hover:text-white{% endif %}">
-        <svg class="icon" aria-hidden="true"><use href="#icon-building"></use></svg>
-        <span>Venues</span>
-      </a>
-      {% endif %}
-
-      <a href="{% url 'courses:list' %}" aria-current="{% if '/courses/' in request.path %}page{% else %}false{% endif %}"
-         class="flex items-center gap-3 rounded-md border-l-2 px-3 py-2.5 text-sm font-medium {% if '/courses/' in request.path %}border-accent bg-white/10 text-white{% else %}border-transparent text-blue-100 hover:bg-white/10 hover:text-white{% endif %}">
-        <svg class="icon" aria-hidden="true"><use href="#icon-book"></use></svg>
-        <span>Courses</span>
-      </a>
-
-      <a href="{% if user.role == 'admin' %}{% url 'bookings:queue' %}{% else %}{% url 'bookings:list' %}{% endif %}"
-         aria-current="{% if '/bookings/' in request.path %}page{% else %}false{% endif %}"
-         class="flex items-center gap-3 rounded-md border-l-2 px-3 py-2.5 text-sm font-medium {% if '/bookings/' in request.path %}border-accent bg-white/10 text-white{% else %}border-transparent text-blue-100 hover:bg-white/10 hover:text-white{% endif %}">
-        <svg class="icon" aria-hidden="true"><use href="#icon-ticket"></use></svg>
-        <span>Bookings</span>
-        {% if user.role == 'admin' and pending_booking_count %}<span class="ml-auto rounded-full bg-danger px-2 py-0.5 text-xs font-semibold text-white" aria-label="{{ pending_booking_count }} pending requests">{{ pending_booking_count }}</span>{% endif %}
-      </a>
-
-      {% if user.role == 'admin' %}
-      <a href="#" aria-disabled="true" title="Available in a later phase"
-         class="flex items-center gap-3 rounded-md border-l-2 border-transparent px-3 py-2.5 text-sm font-medium text-blue-100 hover:bg-white/10 hover:text-white">
-        <svg class="icon" aria-hidden="true"><use href="#icon-settings"></use></svg>
-        <span>Settings</span>
-      </a>
-      {% endif %}
+      <div class="nav-group">
+        <p class="nav-label">Account</p>
+        <a href="{% url 'password_change' %}" class="nav-link" aria-current="{% if '/password-change/' in request.path %}page{% else %}false{% endif %}">
+          <svg class="icon" aria-hidden="true"><use href="#icon-settings"></use></svg>
+          <span>Settings</span>
+        </a>
+        <form method="post" action="{% url 'logout' %}">
+          {% csrf_token %}
+          <button type="submit" class="nav-action">
+            <svg class="icon" aria-hidden="true"><use href="#icon-logout"></use></svg>
+            <span>Sign out</span>
+          </button>
+        </form>
+      </div>
     </nav>
 
-    <div class="border-t border-white/10 px-6 py-4 text-xs text-blue-200">
-      Smart Lecture Venue Allocation System
+    <div class="sidebar-user">
+      <span class="avatar" aria-hidden="true">{{ user.username|slice:":1"|upper }}</span>
+      <div>
+        <strong>{{ user.username }}</strong>
+        <span>{{ user.get_role_display }}</span>
+      </div>
     </div>
   </aside>
+  <div class="scrim" data-close-drawer hidden></div>
   {% endif %}
 
-  <div class="flex min-h-full flex-col {% if user.is_authenticated %}md:pl-64{% endif %}">
-    {% if user.is_authenticated %}
-    <header class="sticky top-0 z-10 border-b border-slate-200 bg-white">
-      <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <div class="flex items-center gap-3">
-          <span class="font-semibold text-primary md:hidden">SLVAS</span>
-          <span class="hidden text-sm text-slate-600 sm:inline">Timetable workspace</span>
-        </div>
-
-        <details class="user-menu relative">
-          <summary class="flex items-center gap-3 rounded-md px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary/40">
-            <span class="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-sm font-semibold text-white">{{ user.username|slice:":1"|upper }}</span>
-            <span class="hidden text-left sm:block">
-              <span class="block text-sm font-medium text-slate-900">{{ user.username }}</span>
-              <span class="block text-xs text-slate-600">{{ user.get_role_display }}</span>
-            </span>
-            <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-chevron-down"></use></svg>
-          </summary>
-          <div class="absolute right-0 mt-2 w-56 rounded-lg border border-slate-200 bg-white p-2 shadow-sm">
-            <div class="border-b border-slate-200 px-3 py-2">
-              <p class="truncate text-sm font-medium text-slate-900">{{ user.username }}</p>
-              <p class="truncate text-xs text-slate-600">{{ user.email }}</p>
-              <p class="mt-1 text-xs font-medium text-teal-700">{{ user.get_role_display }}</p>
-            </div>
-            <a href="{% url 'password_change' %}" class="block rounded-md px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-primary/30">Change password</a>
-            <form method="post" action="{% url 'logout' %}" class="pt-2">
-              {% csrf_token %}
-              <button type="submit" class="w-full rounded-md px-3 py-2 text-left text-sm font-medium text-danger hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-danger/30">Sign out</button>
-            </form>
-          </div>
-        </details>
-      </div>
-    </header>
-    {% endif %}
-
-    <main id="main-content" class="flex-1 {% if not user.is_authenticated %}flex items-center justify-center{% endif %}">
-      <div class="{% if user.is_authenticated %}mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8{% else %}w-full max-w-md px-4 py-12{% endif %}">
-        {% if messages %}
-        <div class="mb-6 space-y-3" aria-live="polite">
-          {% for message in messages %}
-          <div data-message class="flex items-start justify-between gap-4 rounded-lg border px-4 py-3 text-sm
-            {% if 'success' in message.tags %}border-green-200 bg-green-50 text-green-800
-            {% elif 'error' in message.tags %}border-red-200 bg-red-50 text-red-800
-            {% elif 'warning' in message.tags %}border-amber-200 bg-amber-50 text-amber-800
-            {% else %}border-blue-200 bg-blue-50 text-blue-800{% endif %}" role="status">
-            <span>{{ message }}</span>
-            <button type="button" data-dismiss-message aria-label="Dismiss message" class="shrink-0 rounded px-1 text-slate-600 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/40">&times;</button>
-          </div>
-          {% endfor %}
-        </div>
-        {% endif %}
-
-        {% if user.is_authenticated %}
-        <div class="mb-6 flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 class="text-2xl font-semibold text-slate-900">{% block page_title %}Dashboard{% endblock %}</h1>
+  <div class="app-shell">
+    <main id="main-content" class="page-content {% if not user.is_authenticated %}page-content--auth{% endif %}">
+      {% if user.is_authenticated %}
+      <header class="page-header">
+        <div class="page-header-main">
+          <button type="button" class="btn-icon drawer-toggle" data-open-drawer
+                  aria-controls="app-sidebar" aria-expanded="false" aria-label="Open navigation">
+            <svg class="icon" aria-hidden="true"><use href="#icon-menu"></use></svg>
+          </button>
+          <div class="page-header-copy">
+            <p class="breadcrumb">Workspace</p>
+            <h1 class="page-title">{% block page_title %}Dashboard{% endblock %}</h1>
             {% block page_subtitle %}{% endblock %}
           </div>
           {% block page_actions %}{% endblock %}
+        </div>
+      </header>
+      {% endif %}
+
+      <div class="page-inner">
+        {% if messages %}
+        <div class="mb-6 space-y-3" aria-live="polite">
+          {% for message in messages %}
+          <div data-message class="toast
+            {% if 'success' in message.tags %}toast-success
+            {% elif 'error' in message.tags %}toast-error
+            {% elif 'warning' in message.tags %}toast-warning
+            {% else %}toast-info{% endif %}" role="status">
+            <span>{{ message }}</span>
+            <button type="button" class="dialog-close" data-dismiss-message aria-label="Dismiss message">
+              <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-close"></use></svg>
+            </button>
+          </div>
+          {% endfor %}
         </div>
         {% endif %}
 
@@ -205,31 +182,58 @@
     </main>
   </div>
 
-  <div id="global-indicator" class="htmx-indicator fixed bottom-6 right-6 z-50 items-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-medium text-white shadow-lg" role="status" aria-live="polite">
-    <span class="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true"></span>
+  <div id="global-indicator" class="htmx-indicator" role="status" aria-live="polite">
+    <span class="spinner" aria-hidden="true"></span>
     Working&hellip;
   </div>
 
   <script>
-    document.addEventListener('click', function (event) {
-      const dismiss = event.target.closest('[data-dismiss-message]');
-      if (dismiss) dismiss.closest('[data-message]').remove();
-    });
+    (function () {
+      const sidebar = document.getElementById('app-sidebar');
+      const scrim = document.querySelector('[data-close-drawer]');
+      const toggle = document.querySelector('[data-open-drawer]');
 
-    // Give every ordinary form submit a visible loading state. HTMX-managed
-    // forms keep their own indicators so this does not disable them mid-swap.
-    document.addEventListener('submit', function (event) {
-      const form = event.target;
-      if (!(form instanceof HTMLFormElement) || form.hasAttribute('onsubmit')) return;
-      if ([...form.attributes].some((attr) => attr.name.startsWith('hx-'))) return;
-      const button = form.querySelector('button[type="submit"], input[type="submit"]');
-      if (!button || button.disabled) return;
-      button.dataset.previousLabel = button.value || button.textContent.trim();
-      button.classList.add('is-working');
-      button.disabled = true;
-      if (button.tagName === 'INPUT') button.value = 'Working…';
-      else button.textContent = 'Working…';
-    });
+      function setDrawer(open) {
+        if (!sidebar || !scrim || !toggle) return;
+        sidebar.classList.toggle('is-open', open);
+        scrim.hidden = !open;
+        toggle.setAttribute('aria-expanded', String(open));
+      }
+
+      if (toggle) toggle.addEventListener('click', function () { setDrawer(true); });
+      if (scrim) scrim.addEventListener('click', function () { setDrawer(false); });
+      document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') setDrawer(false);
+      });
+      if (sidebar) {
+        sidebar.addEventListener('click', function (event) {
+          if (event.target.closest('a, button')) setDrawer(false);
+        });
+      }
+
+      document.addEventListener('click', function (event) {
+        const dismiss = event.target.closest('[data-dismiss-message]');
+        if (!dismiss) return;
+        const toast = dismiss.closest('[data-message]');
+        if (!toast) return;
+        toast.classList.add('is-closing');
+        window.setTimeout(function () { toast.remove(); }, 150);
+      });
+
+      // Ordinary forms show a working state; HTMX forms keep their indicators.
+      document.addEventListener('submit', function (event) {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement) || form.hasAttribute('onsubmit')) return;
+        if ([...form.attributes].some((attr) => attr.name.startsWith('hx-'))) return;
+        const button = form.querySelector('button[type="submit"], input[type="submit"]');
+        if (!button || button.disabled) return;
+        button.dataset.previousLabel = button.value || button.textContent.trim();
+        button.classList.add('is-working');
+        button.disabled = true;
+        if (button.tagName === 'INPUT') button.value = 'Working…';
+        else button.textContent = 'Working…';
+      });
+    })();
   </script>
   {% block extra_scripts %}{% endblock %}
 </body>
