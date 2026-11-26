@@ -1,34 +1,29 @@
 <div id="edit-check" data-valid="{% if valid %}true{% else %}false{% endif %}">
   {% if violations %}
-  <div role="alert" class="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+  <div class="form-alert" role="alert">
     <p class="font-semibold">{{ violations|length }} conflict{{ violations|length|pluralize }} found:</p>
-    <ul class="mt-2 list-disc space-y-1 pl-5">
+    <ul class="check-list">
       {% for item in violations %}<li>{{ item }}</li>{% endfor %}
     </ul>
   </div>
   {% else %}
-  <p role="status" class="rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-800">
-    No conflicts — this placement can be saved.
-  </p>
+  <p class="notice-success" role="status">No conflicts — this placement can be saved.</p>
   {% endif %}
 
   {% if suggestions %}
-  <div class="mt-4">
-    <h3 class="text-sm font-semibold text-slate-900">Suggested alternatives</h3>
-    <ul class="mt-2 space-y-2">
+  <div class="mt-5">
+    <h3 class="section-title">Suggested alternatives</h3>
+    <div class="alternative-list">
       {% for option in suggestions %}
-      <li>
-        <button type="button" data-fill-suggestion
-                data-venue="{{ option.venue_id }}"
-                data-day="{{ option.day }}"
-                data-start="{{ option.start }}"
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-sm hover:border-accent focus:outline-none focus:ring-2 focus:ring-primary/30">
-          <span class="font-medium text-slate-900">{{ option.venue_name }} · {{ option.day_label }} {{ option.time }}</span>
-          <span class="mt-1 block text-xs text-slate-600">Score {{ option.score }} — {{ option.explanation }}</span>
-        </button>
-      </li>
+      <button type="button" class="alternative-button" data-fill-suggestion
+              data-venue="{{ option.venue_id }}"
+              data-day="{{ option.day }}"
+              data-start="{{ option.start }}">
+        <strong>{{ option.venue_name }} · {{ option.day_label }} {{ option.time }}</strong>
+        <small>Score {{ option.score }} — {{ option.explanation }}</small>
+      </button>
       {% endfor %}
-    </ul>
+    </div>
   </div>
   {% endif %}
 </div>

@@ -1,21 +1,21 @@
 {% if error %}
-<p role="status" class="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">{{ error }}</p>
+<p class="notice-warning" role="status">{{ error }}</p>
 {% elif suggestions %}
-<p class="text-sm text-slate-600">Suitable venues free at {{ requested_start|stringformat:"02d" }}:00, best fit first:</p>
-<ul class="mt-3 space-y-2">
+<p class="form-help">Suitable venues free at {{ requested_start|stringformat:"02d" }}:00, best fit first:</p>
+<ul class="alternative-list">
   {% for option in suggestions %}
-  <li class="rounded-lg border border-slate-200 p-3">
-    <span class="font-medium text-slate-900">{{ option.venue_name }} — {{ option.time }}</span>
-    <span class="mt-1 block text-xs text-slate-600">Score {{ option.score }} — {{ option.explanation }}</span>
+  <li class="alternative-button" tabindex="-1">
+    <strong>{{ option.venue_name }} — {{ option.time }}</strong>
+    <small>Score {{ option.score }} — {{ option.explanation }}</small>
   </li>
   {% endfor %}
 </ul>
 {% else %}
-<div role="status" class="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+<div class="notice-warning" role="status">
   <p class="font-semibold">No suitable venue is free at that time.</p>
   {% if alternatives %}
   <p class="mt-2">Nearest times with space:</p>
-  <ul class="mt-1 list-disc space-y-1 pl-5">
+  <ul class="check-list">
     {% for option in alternatives %}<li>{{ option.label }} — {{ option.count }} venue{{ option.count|pluralize }} free</li>{% endfor %}
   </ul>
   {% else %}

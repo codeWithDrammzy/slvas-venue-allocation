@@ -631,6 +631,41 @@ button:disabled,
   line-height: 20px;
 }
 
+.notice-success {
+  border-left: 3px solid var(--success);
+  border-radius: var(--radius-control);
+  background: var(--success-soft);
+  color: var(--success);
+  padding: var(--space-3) var(--space-4);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.check-list { margin: var(--space-2) 0 0; padding-left: var(--space-5); color: inherit; }
+.check-list li + li { margin-top: var(--space-1); }
+
+.alternative-list { display: grid; gap: var(--space-2); margin-top: var(--space-3); }
+
+.alternative-button {
+  display: block;
+  width: 100%;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--motion-fast) ease, background-color var(--motion-fast) ease;
+}
+
+.alternative-button:hover { border-color: var(--cobalt); background: var(--cobalt-soft); }
+.alternative-button strong { display: block; font-weight: 600; }
+.alternative-button small { display: block; margin-top: var(--space-1); color: var(--muted); font-size: 12px; line-height: 16px; }
+
 .form-alert {
   border: 1px solid var(--danger);
   border-radius: var(--radius-control);
