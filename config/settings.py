@@ -10,22 +10,35 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+import os
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
+def _env_flag(name, default):
+    """Parse a boolean environment variable (True/1/yes/on)."""
+    return os.environ.get(name, str(default)).strip().lower() in {'1', 'true', 'yes', 'on'}
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-!#ctu#-uu0$@&!bue$$3v3p+2_5phvqu18e9=e3&6sijv=bu-h'
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# Configuration comes from the environment; the defaults are safe for an
+# offline demo only. See .env.example and docs/security_notes.md.
+DEBUG = _env_flag('DJANGO_DEBUG', True)
 
-ALLOWED_HOSTS = []
+DEMO_SECRET_KEY = 'django-insecure-local-demo-key-change-me-before-deployment'
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY') or DEMO_SECRET_KEY
+
+if not DEBUG and SECRET_KEY == DEMO_SECRET_KEY:
+    raise RuntimeError('DJANGO_SECRET_KEY must be set when DJANGO_DEBUG is false')
+
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get(
+        'DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1,testserver'
+    ).split(',')
+    if host.strip()
+]
 
 
 # Application definition
@@ -138,3 +151,13 @@ AUTH_USER_MODEL = 'accounts.User'
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = '/'
 LOGOUT_REDIRECT_URL = 'login'
+
+# Cookie and browser hardening. HTTPS-only flags are intentionally left to the
+# deployment environment so the offline demo still works over plain HTTP.
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'Lax'
+CSRF_COOKIE_HTTPONLY = True
+CSRF_COOKIE_SAMESITE = 'Lax'
+X_FRAME_OPTIONS = 'DENY'
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = 'same-origin'

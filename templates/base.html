@@ -161,6 +161,7 @@
               <p class="truncate text-xs text-slate-600">{{ user.email }}</p>
               <p class="mt-1 text-xs font-medium text-accent">{{ user.get_role_display }}</p>
             </div>
+            <a href="{% url 'password_change' %}" class="block rounded-md px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-primary/30">Change password</a>
             <form method="post" action="{% url 'logout' %}" class="pt-2">
               {% csrf_token %}
               <button type="submit" class="w-full rounded-md px-3 py-2 text-left text-sm font-medium text-danger hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-danger/30">Sign out</button>

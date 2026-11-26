@@ -1,4 +1,5 @@
 from django import forms
+from django.contrib.auth.forms import PasswordChangeForm
 
 
 class StyledFormMixin:
@@ -14,3 +15,7 @@ class StyledFormMixin:
                 widget.attrs.setdefault("class", "form-checkbox-list")
             else:
                 widget.attrs.setdefault("class", "form-input")
+
+
+class StyledPasswordChangeForm(StyledFormMixin, PasswordChangeForm):
+    """Built-in password change form with the shared SLVAS control styles."""
