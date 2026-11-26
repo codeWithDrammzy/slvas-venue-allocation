@@ -1,0 +1,81 @@
+{% extends "public/base.html" %}
+
+{% block title %}Student timetable{% endblock %}
+
+{% block content %}
+{% if not run %}
+<div class="card p-12 text-center">
+  <h1 class="text-xl font-semibold text-slate-900">Timetable not published yet</h1>
+  <p class="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-slate-600">
+    The timetable officer has not published a schedule. Please check again later.
+  </p>
+</div>
+{% else %}
+<div class="mb-6 flex flex-wrap items-start justify-between gap-4">
+  <div>
+    <h1 class="text-2xl font-semibold text-slate-900">Student timetable</h1>
+    <p class="mt-1 text-sm text-slate-600">Published weekly schedule for the current timetable.</p>
+  </div>
+  <button type="button" class="btn-secondary no-print"
+          onclick="window.print()" aria-label="Print or save timetable as PDF">
+    Print / Save as PDF
+  </button>
+</div>
+
+<section aria-labelledby="week-heading" class="card mb-6 flex flex-wrap items-center justify-between gap-4 p-5">
+  <div>
+    <h2 id="week-heading" class="text-base font-semibold text-slate-900">Week of {{ week_start|date:"d M Y" }}</h2>
+    <p class="mt-1 text-sm text-slate-600">
+      Regular sessions repeat each week. A date is shown for one-off sessions.
+      {% if is_current_week %}<span class="inline-flex rounded-full bg-green-50 px-2 py-1 text-xs font-medium text-green-800">Current week</span>{% endif %}
+    </p>
+  </div>
+  <nav class="flex flex-wrap gap-2 no-print" aria-label="Week navigation">
+    <a href="{{ week_prev_url }}" class="btn-secondary">Previous week</a>
+    <a href="{{ week_today_url }}" class="btn-secondary">This week</a>
+    <a href="{{ week_next_url }}" class="btn-secondary">Next week</a>
+  </nav>
+</section>
+
+<section aria-labelledby="view-heading" class="mb-6 no-print">
+  <h2 id="view-heading" class="sr-only">Timetable view</h2>
+  <nav class="flex flex-wrap gap-2 border-b border-slate-200" aria-label="Timetable views">
+    {% for tab in tabs %}
+    <a href="{{ tab.url }}" aria-current="{% if tab.active %}page{% else %}false{% endif %}"
+       class="rounded-t-lg border-b-2 px-4 py-2.5 text-sm font-medium {% if tab.active %}border-accent text-primary{% else %}border-transparent text-slate-600 hover:text-slate-900{% endif %}">
+      {{ tab.label }}
+    </a>
+    {% endfor %}
+  </nav>
+
+  {% if options %}
+  <form method="get" class="card mt-4 flex flex-wrap items-end gap-4 p-5" role="search">
+    <input type="hidden" name="view" value="{{ view }}">
+    <input type="hidden" name="week" value="{{ week_start|date:'Y-m-d' }}">
+    {% if view == 'course' %}
+    <div class="min-w-[14rem] flex-1">
+      <label for="public-query" class="form-label">Search by code or title</label>
+      <input id="public-query" name="q" value="{{ query }}" class="form-input mt-1.5" placeholder="e.g. CSC101 or database">
+    </div>
+    {% endif %}
+    <div class="min-w-[16rem] flex-1">
+      <label for="public-selection" class="form-label">Select {{ view }}</label>
+      <select id="public-selection" name="{{ selection_param }}" class="form-input mt-1.5"
+              onchange="this.form.submit()">
+        {% for option in options %}
+        <option value="{{ option.id }}" {% if option.id == selected %}selected{% endif %}>{{ option.label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn-secondary">View</button>
+  </form>
+  {% else %}
+  <p class="card mt-4 p-6 text-sm text-slate-600">No published sessions are available for this view.</p>
+  {% endif %}
+</section>
+
+<div class="print-full">
+  {% include "timetable/_week_grid.html" with public_mode=True %}
+</div>
+{% endif %}
+{% endblock %}
