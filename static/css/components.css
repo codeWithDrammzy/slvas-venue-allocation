@@ -638,8 +638,9 @@ button:disabled,
 
 .data-table th,
 .data-table td {
-  height: 44px;
-  padding: 0 var(--space-4);
+  min-height: 44px;
+  height: auto;
+  padding: var(--space-2) var(--space-4);
   border-bottom: 1px solid var(--line);
   text-align: left;
   font-size: 14px;

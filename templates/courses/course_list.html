@@ -3,96 +3,105 @@
 {% block title %}Courses{% endblock %}
 {% block page_title %}Courses{% endblock %}
 {% block page_subtitle %}
-<p class="mt-1 text-sm text-slate-600">Courses and their weekly session requests.</p>
+<p>Courses and their weekly session requests.</p>
 {% endblock %}
 {% block page_actions %}
 {% if user.role == 'admin' %}
-<a href="{% url 'courses:create' %}" class="btn-primary">Add course</a>
+<a href="{% url 'courses:create' %}" class="btn btn-primary">Add course</a>
 {% endif %}
 {% endblock %}
 
 {% block content %}
-<form method="get" class="card mb-6 grid gap-4 p-5 sm:grid-cols-3" role="search">
+<form method="get" class="card table-toolbar mb-6" role="search">
   <div>
-    <label for="q" class="form-label">Search</label>
-    <input type="text" id="q" name="q" value="{{ q }}" placeholder="Code or title" class="form-input mt-1.5">
+    <label class="form-label" for="q">Search</label>
+    <input type="text" id="q" name="q" value="{{ q }}" placeholder="Code or title" class="form-input">
   </div>
   <div>
-    <label for="lecturer" class="form-label">Lecturer</label>
-    <select id="lecturer" name="lecturer" class="form-input mt-1.5">
+    <label class="form-label" for="lecturer">Lecturer</label>
+    <select id="lecturer" name="lecturer" class="form-select">
       <option value="">All lecturers</option>
       {% for option in lecturers %}
       <option value="{{ option.pk }}" {% if lecturer == option.pk|stringformat:'s' %}selected{% endif %}>{{ option.username }}</option>
       {% endfor %}
     </select>
   </div>
-  <div class="flex items-end gap-2">
-    <button type="submit" class="btn-primary">Filter</button>
-    <a href="{% url 'courses:list' %}" class="btn-secondary">Clear</a>
+  <div class="flex flex-wrap gap-2">
+    <button type="submit" class="btn btn-primary">Filter</button>
+    <a href="{% url 'courses:list' %}" class="btn btn-secondary">Clear</a>
   </div>
 </form>
 
 {% if courses %}
-<div class="card max-h-[34rem] overflow-auto">
-  <table class="w-full border-collapse">
-    <thead class="sticky top-0 z-10">
-      <tr>
-        <th scope="col" class="table-th">Code</th>
-        <th scope="col" class="table-th">Title</th>
-        <th scope="col" class="table-th">Lecturer</th>
-        <th scope="col" class="table-th">Students</th>
-        <th scope="col" class="table-th">Type</th>
-        <th scope="col" class="table-th">Sessions</th>
-        <th scope="col" class="table-th">Actions</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for course in courses %}
-      <tr class="border-t border-slate-200 hover:bg-slate-50">
-        <td class="table-td"><span class="font-medium text-slate-900">{{ course.code }}</span></td>
-        <td class="table-td">{{ course.title }}</td>
-        <td class="table-td">{{ course.lecturer.username }}</td>
-        <td class="table-td">{{ course.expected_students }}</td>
-        <td class="table-td"><span class="badge-info">{{ course.get_required_type_display }}</span></td>
-        <td class="table-td">
-          {% if course.session_request %}
-          <span class="badge-active">{{ course.session_request.sessions_per_week }} / week</span>
-          {% else %}
-          <span class="badge-inactive">Not set</span>
-          {% endif %}
-        </td>
-        <td class="table-td">
-          <div class="flex flex-wrap items-center gap-3">
-            <a href="{% url 'courses:detail' course.pk %}" class="font-medium text-primary hover:underline">View</a>
-            {% if user.role == 'admin' %}
-            <a href="{% url 'courses:edit' course.pk %}" class="font-medium text-primary hover:underline">Edit</a>
-            <a href="{% url 'courses:delete' course.pk %}" class="font-medium text-danger hover:underline">Delete</a>
+<div class="card p-0">
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th scope="col">Code</th>
+          <th scope="col">Title</th>
+          <th scope="col">Lecturer</th>
+          <th scope="col">Students</th>
+          <th scope="col">Type</th>
+          <th scope="col">Sessions</th>
+          <th scope="col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for course in courses %}
+        <tr>
+          <td><strong>{{ course.code }}</strong></td>
+          <td>{{ course.title }}</td>
+          <td>{{ course.lecturer.username }}</td>
+          <td class="numeric">{{ course.expected_students }}</td>
+          <td><span class="badge badge-info">{{ course.get_required_type_display }}</span></td>
+          <td>
+            {% if course.session_request %}
+            <span class="badge badge-active">{{ course.session_request.sessions_per_week }} / week</span>
+            {% else %}
+            <span class="badge badge-inactive">Not set</span>
             {% endif %}
-          </div>
-        </td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+          </td>
+          <td>
+            <div class="flex flex-wrap items-center gap-3">
+              <a href="{% url 'courses:detail' course.pk %}">View</a>
+              {% if user.role == 'admin' %}
+              <a href="{% url 'courses:edit' course.pk %}">Edit</a>
+              <a href="{% url 'courses:delete' course.pk %}" class="delta-bad">Delete</a>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "includes/pagination.html" %}
 </div>
-{% include "includes/pagination.html" %}
 {% else %}
-<div class="card p-12 text-center">
-  <h2 class="text-lg font-semibold text-slate-900">{% if q or lecturer %}No courses match your filters{% elif user.role == 'admin' %}No courses yet{% else %}No courses assigned to you{% endif %}</h2>
-  <p class="mx-auto mt-2 max-w-md text-sm leading-relaxed text-slate-600">
-    {% if q or lecturer %}
-    Try a different search or clear the filters.
-    {% elif user.role == 'admin' %}
-    Add a course with its session request to start building the timetable.
-    {% else %}
-    Contact the timetable officer if you expect to see courses here.
-    {% endif %}
-  </p>
-  {% if q or lecturer %}
-  <a href="{% url 'courses:list' %}" class="btn-primary mt-6">Clear filters</a>
-  {% elif user.role == 'admin' %}
-  <a href="{% url 'courses:create' %}" class="btn-primary mt-6">Add course</a>
-  {% endif %}
+<div class="card">
+  <div class="empty-state">
+    <span class="empty-state-icon" aria-hidden="true">
+      <svg class="icon icon-lg"><use href="#icon-book"></use></svg>
+    </span>
+    <h2 class="empty-state-title">{% if q or lecturer %}No courses match your filters{% elif user.role == 'admin' %}No courses yet{% else %}No courses assigned to you{% endif %}</h2>
+    <p class="empty-state-text">
+      {% if q or lecturer %}
+      Try a different search or clear the filters.
+      {% elif user.role == 'admin' %}
+      Add a course with its session request to start building the timetable.
+      {% else %}
+      Contact the timetable officer if you expect to see courses here.
+      {% endif %}
+    </p>
+    <div class="empty-state-actions">
+      {% if q or lecturer %}
+      <a href="{% url 'courses:list' %}" class="btn btn-primary">Clear filters</a>
+      {% elif user.role == 'admin' %}
+      <a href="{% url 'courses:create' %}" class="btn btn-primary">Add course</a>
+      {% endif %}
+    </div>
+  </div>
 </div>
 {% endif %}
 {% endblock %}

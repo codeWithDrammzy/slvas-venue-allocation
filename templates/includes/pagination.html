@@ -1,17 +1,18 @@
 {% if is_paginated %}
-<nav class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4" aria-label="Pagination">
-  {% if page_obj.has_previous %}
-  <a href="?{% for key, value in query_items %}{% if key != 'page' %}{{ key }}={{ value|urlencode }}&{% endif %}{% endfor %}page={{ page_obj.previous_page_number }}" class="btn-secondary">Previous</a>
-  {% else %}
-  <span class="btn-secondary cursor-not-allowed opacity-50">Previous</span>
-  {% endif %}
+<div class="table-footer" aria-label="Pagination">
+  <span>Showing {{ page_obj.start_index }}-{{ page_obj.end_index }} of {{ page_obj.paginator.count }}</span>
+  <nav class="flex flex-wrap gap-2" aria-label="Pagination controls">
+    {% if page_obj.has_previous %}
+    <a href="?{% for key, value in query_items %}{% if key != 'page' %}{{ key }}={{ value|urlencode }}&{% endif %}{% endfor %}page={{ page_obj.previous_page_number }}" class="btn btn-secondary">Previous</a>
+    {% else %}
+    <span class="btn btn-secondary cursor-not-allowed opacity-50">Previous</span>
+    {% endif %}
 
-  <span class="text-sm text-slate-600">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
-
-  {% if page_obj.has_next %}
-  <a href="?{% for key, value in query_items %}{% if key != 'page' %}{{ key }}={{ value|urlencode }}&{% endif %}{% endfor %}page={{ page_obj.next_page_number }}" class="btn-secondary">Next</a>
-  {% else %}
-  <span class="btn-secondary cursor-not-allowed opacity-50">Next</span>
-  {% endif %}
-</nav>
+    {% if page_obj.has_next %}
+    <a href="?{% for key, value in query_items %}{% if key != 'page' %}{{ key }}={{ value|urlencode }}&{% endif %}{% endfor %}page={{ page_obj.next_page_number }}" class="btn btn-secondary">Next</a>
+    {% else %}
+    <span class="btn btn-secondary cursor-not-allowed opacity-50">Next</span>
+    {% endif %}
+  </nav>
+</div>
 {% endif %}

@@ -2,78 +2,80 @@
 
 {% block title %}Booking queue{% endblock %}
 {% block page_title %}Booking queue{% endblock %}
-{% block page_subtitle %}<p class="mt-1 text-sm text-slate-600">Review ad-hoc class requests. Pending items are shown first.</p>{% endblock %}
+{% block page_subtitle %}<p>Review ad-hoc class requests. Pending items are shown first.</p>{% endblock %}
 
 {% block content %}
-<form method="get" class="card mb-6 flex flex-wrap items-end gap-4 p-5" role="search">
-  <div class="min-w-[14rem] flex-1">
-    <label for="queue-q" class="form-label">Search lecturer or course</label>
-    <input id="queue-q" name="q" value="{{ q }}" placeholder="name or course code" class="form-input mt-1.5">
+<form method="get" class="card table-toolbar mb-6" role="search">
+  <div>
+    <label class="form-label" for="queue-q">Search lecturer or course</label>
+    <input id="queue-q" name="q" value="{{ q }}" placeholder="name or course code" class="form-input">
   </div>
   <div>
-    <label for="queue-status" class="form-label">Status</label>
-    <select id="queue-status" name="status" class="form-input mt-1.5">
+    <label class="form-label" for="queue-status">Status</label>
+    <select id="queue-status" name="status" class="form-select">
       <option value="">All statuses</option>
       {% for value, label in statuses %}
       <option value="{{ value }}" {% if value == status %}selected{% endif %}>{{ label }}</option>
       {% endfor %}
     </select>
   </div>
-  <button type="submit" class="btn-secondary">Filter</button>
+  <button type="submit" class="btn btn-secondary">Filter</button>
 </form>
 
-<section aria-labelledby="queue-heading" class="card overflow-hidden">
+<section aria-labelledby="queue-heading" class="card p-0">
   <h2 id="queue-heading" class="sr-only">Requests</h2>
   {% if rows %}
-  <div class="overflow-x-auto">
-    <table class="w-full border-collapse">
-      <thead><tr>
-        <th scope="col" class="table-th">Course / lecturer</th>
-        <th scope="col" class="table-th">Date / time</th>
-        <th scope="col" class="table-th">Reason</th>
-        <th scope="col" class="table-th">Status</th>
-        <th scope="col" class="table-th">Decision</th>
-      </tr></thead>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th scope="col">Course / lecturer</th>
+          <th scope="col">Date / time</th>
+          <th scope="col">Reason</th>
+          <th scope="col">Status</th>
+          <th scope="col">Decision</th>
+        </tr>
+      </thead>
       <tbody>
         {% for row in rows %}
         {% with item=row.booking %}
-        <tr class="border-t border-slate-200">
-          <td class="table-td">
-            <span class="font-medium text-slate-900">{{ item.course.code }}</span> — {{ item.course.title }}<br>
-            <span class="text-xs">{{ item.lecturer.get_full_name|default:item.lecturer.username }} · {{ item.expected_students }} students</span>
+        <tr>
+          <td>
+            <strong>{{ item.course.code }}</strong> — {{ item.course.title }}<br>
+            <span class="form-help">{{ item.lecturer.get_full_name|default:item.lecturer.username }} · {{ item.expected_students }} students</span>
           </td>
-          <td class="table-td">{{ item.date|date:"D d M Y" }}<br>{{ item.start_hour|stringformat:"02d" }}:00–{{ item.start_hour|add:item.duration_hours|stringformat:"02d" }}:00</td>
-          <td class="table-td">{{ item.reason }}</td>
-          <td class="table-td">
-            {% if item.status == 'approved' %}<span class="badge-active">Approved</span>
-            {% elif item.status == 'pending' %}<span class="badge-warning">Pending</span>
-            {% elif item.status == 'rejected' %}<span class="badge-inactive">Rejected</span>
-            {% else %}<span class="badge-inactive">Cancelled</span>{% endif %}
-            {% if row.conflicts %}<span class="badge-danger mt-1">Conflicts with timetable</span>{% endif %}
+          <td class="num">{{ item.date|date:"D d M Y" }}<br>{{ item.start_hour|stringformat:"02d" }}:00–{{ item.start_hour|add:item.duration_hours|stringformat:"02d" }}:00</td>
+          <td>{{ item.reason }}</td>
+          <td>
+            {% if item.status == 'approved' %}<span class="badge badge-active">Approved</span>
+            {% elif item.status == 'pending' %}<span class="badge badge-warning">Pending</span>
+            {% elif item.status == 'rejected' %}<span class="badge badge-inactive">Rejected</span>
+            {% else %}<span class="badge badge-inactive">Cancelled</span>{% endif %}
+            {% if row.conflicts %}<span class="badge badge-danger mt-1">Conflicts with timetable</span>{% endif %}
           </td>
-          <td class="table-td">
+          <td>
             {% if item.status == 'pending' %}
               {% if row.suggestions %}
               <form method="post" action="{% url 'bookings:approve' item.pk %}" class="mb-2 flex flex-wrap gap-2">
                 {% csrf_token %}
-                <select name="venue" class="form-input w-auto" aria-label="Venue for {{ item.course.code }}">
+                <select name="venue" class="form-select" aria-label="Venue for {{ item.course.code }}">
                   {% for option in row.suggestions %}
                   <option value="{{ option.id }}" {% if forloop.first %}selected{% endif %}>{{ option.name }} · {{ option.time }} ({{ option.score }})</option>
                   {% endfor %}
                 </select>
-                <button type="submit" class="btn-primary">Approve</button>
+                <button type="submit" class="btn btn-primary">Approve</button>
               </form>
               {% else %}
-              <p class="mb-2 text-xs text-amber-800">No suitable venue is free at that time.</p>
+              <p class="form-error">No suitable venue is free at that time.</p>
               {% endif %}
               <form method="post" action="{% url 'bookings:reject' item.pk %}" class="flex flex-wrap gap-2">
                 {% csrf_token %}
-                <input name="note" required placeholder="Reason for rejection" class="form-input w-auto" aria-label="Rejection note for {{ item.course.code }}">
-                <button type="submit" class="btn-secondary">Reject</button>
+                <input name="note" required placeholder="Reason for rejection" class="form-input" aria-label="Rejection note for {{ item.course.code }}">
+                <button type="submit" class="btn btn-secondary">Reject</button>
               </form>
             {% else %}
               {% if item.venue %}<span>{{ item.venue.name }}</span>{% endif %}
-              {% if item.decision_note %}<span class="mt-1 block text-xs">{{ item.decision_note }}</span>{% endif %}
+              {% if item.decision_note %}<span class="form-help">{{ item.decision_note }}</span>{% endif %}
             {% endif %}
           </td>
         </tr>
@@ -82,10 +84,14 @@
       </tbody>
     </table>
   </div>
+  <div class="table-footer"><span>Showing 1-{{ rows|length }} of {{ rows|length }}</span></div>
   {% else %}
-  <div class="p-12 text-center">
-    <h3 class="text-base font-semibold text-slate-900">No requests to review</h3>
-    <p class="mt-2 text-sm text-slate-600">New booking requests will appear here.</p>
+  <div class="empty-state">
+    <span class="empty-state-icon" aria-hidden="true">
+      <svg class="icon icon-lg"><use href="#icon-ticket"></use></svg>
+    </span>
+    <h2 class="empty-state-title">No requests to review</h2>
+    <p class="empty-state-text">New booking requests will appear here.</p>
   </div>
   {% endif %}
 </section>
