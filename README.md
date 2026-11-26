@@ -4,13 +4,13 @@
 
 SLVAS allocates lecture venues automatically using explicit rules, detects clashes,
 explains every decision, and reports how well space is used. This repository is being
-built phase by phase according to `AGENTS.md`; **Phase 5 (manual override + booking
-requests) is complete**.
+built phase by phase according to `AGENTS.md`; **Phase 6 (dashboard, comparison and
+weight sensitivity) is complete**.
 
 ## Stack
 
 - Django 5.2 + SQLite
-- Django templates, Tailwind CSS (CDN), HTMX (CDN), Chart.js (Phase 6)
+- Django templates, Tailwind CSS (CDN), HTMX (CDN), Chart.js
 - pytest + pytest-django
 
 ## Setup on Windows (PowerShell)
@@ -112,7 +112,7 @@ Measured on the seeded dataset (137 placed sessions, 2 unplaced `CSC499` occurre
 | Seat utilisation | 77.31% | 68.32% |
 | Wasted seats | 6,635 | 11,245 |
 | Room-hour utilisation | 41.17% | 41.17% |
-| Runtime | 563.45 ms | 66.18 ms |
+| Runtime | 1480.18 ms | 151.00 ms |
 
 Metrics are recomputed from the results by `find_clashes()` and
 `compute_metrics()`; clash counts are never taken from allocator bookkeeping.
@@ -193,6 +193,57 @@ manual edit makes an approved future booking clash with the weekly timetable, a
 red **Conflicts with timetable** badge is computed on the fly (never stored) in
 both the queue and the grid.
 
+## Dashboard and evaluation (Phase 6)
+
+Open <http://127.0.0.1:8000/> (the **Dashboard** sidebar link). It always reads the
+active run and recomputes metrics from the current `Allocation` rows, so manual edits
+are reflected immediately. Clash counts come from `find_clashes()`, never from stored
+run metrics.
+
+- **Admin dashboard** — four KPI cards (clashes, seat utilisation, room-hour
+  utilisation and unallocated sessions), wasted-seat and pending-booking chips,
+  room-hour utilisation by venue, sessions in progress by hour and weekday, seat-fit
+  distribution, and the five most/least used venues. Charts use Chart.js, receive
+  data through `json_script`, include titles/axis labels/tooltips and have accessible
+  text summaries. Without an active run, admins see a **Generate Timetable** call to
+  action.
+- **Lecturer dashboard** — a separate server-rendered summary limited to that
+  lecturer's own sessions, hours, buildings and booking counts. It has no charts or
+  comparison controls.
+- **Smart vs First-Fit** — the admin-only **Run comparison** button re-runs both
+  algorithms in memory on the current data. It shows allocated/unallocated counts,
+  clashes, seat utilisation, wasted seats, room-hour utilisation and runtime, with a
+  computed delta and plain-English note for each metric, plus a wasted-seats chart.
+  Nothing is written to the database and the active run does not change. The same
+  numbers are available through **Download comparison CSV**; lecturers get HTTP 403
+  on both endpoints.
+
+A measured in-memory comparison on the current seed data returned:
+
+| Metric | Smart | First-Fit |
+|---|---:|---:|
+| Allocated sessions | 137 | 137 |
+| Unallocated sessions | 2 | 2 |
+| Clashes | 0 | 0 |
+| Seat utilisation | 77.31% | 68.32% |
+| Wasted seats | 6,635 | 11,245 |
+| Room-hour utilisation | 41.17% | 41.17% |
+| Runtime | 1480.18 ms | 151.00 ms |
+
+### Commands
+
+```powershell
+python manage.py generate_timetable --algorithm smart
+python manage.py weight_experiment
+```
+
+`generate_timetable` creates and activates a persisted run for the dashboard.
+`weight_experiment` runs six scoring-weight presets plus the unscored `first_fit`
+baseline in memory and prints a table. It is read-only on the database and writes
+`docs/results/weight_sensitivity.csv` and `docs/results/weight_sensitivity.md`; the
+default weights and the baseline are unchanged. Those committed files contain the
+full measured table and generated three-sentence summary.
+
 ## Tests
 
 ```powershell
@@ -203,17 +254,18 @@ both the queue and the grid.
 login/redirect checks, Phase 1 model validation/CRUD/permissions, Phase 2 seed
 idempotency/reset/calibration, Phase 3 engine tests (no database) plus seeded-data
 integration tests for both algorithms, Phase 4 timetable pages, role filtering,
-generation, CSV export and empty states, and Phase 5 engine helpers, manual-edit
+generation, CSV export and empty states, Phase 5 engine helpers, manual-edit
 revalidation/audit/metrics, booking availability, approvals, cancellations, role
-enforcement and grid integration. Demo seed data is shared once per test session and
-generated runs per module, with per-test rollback, to keep the full suite under 60
-seconds.
+enforcement and grid integration, and Phase 6 live dashboard data/UI, lecturer
+isolation, read-only algorithm comparison and the weight experiment. Demo seed data
+is shared once per test session and generated runs per module, with per-test rollback,
+to keep the full suite under 60 seconds.
 
 ## Current state
 
 - Custom `accounts.User` with `role`; `createsuperuser` produces an admin
 - Base layout with sidebar, top bar/user menu, Tailwind palette, HTMX and Inter
-- Styled login page and a dashboard shell with four placeholder KPI cards
+- Styled login page and a live dashboard with four KPI cards and three Chart.js charts
 - Admin: venue list/search/filters, create/edit, deactivate/reactivate (no hard delete)
 - Admin: building and facility lists with inline add/edit; course CRUD with session
   request fields on one form and a non-blocking "no suitable venue" warning
@@ -231,6 +283,9 @@ seconds.
   approval queue with revalidated approve and noted reject
 - Week selector and approved extra-class blocks in all three timetable views, with
   on-the-fly conflict badges
+- Live admin dashboard with KPIs, utilisation/fit/peak charts, venue rankings and a
+  lecturer-only summary; admin-only in-memory comparison panel and CSV
+- Read-only weight sensitivity command with committed CSV/Markdown results
 - Enabled sidebar links: Dashboard, Timetable, Venues, Courses, Bookings. Settings
   remains disabled until a later phase
 
@@ -241,9 +296,10 @@ config/       settings, urls
 accounts/     custom user + role
 venues/       Building, Venue, Facility models, forms and screens
 courses/      Course, SessionRequest models, forms and screens
-allocation/   engine.py (pure Python), services.py, models, views, booking views/forms/urls, command
-dashboard/    metrics and charts (Phase 6)
-templates/    base.html, registration/login.html, venues/, courses/, timetable/, bookings/, includes/
+allocation/   engine.py (pure Python), services.py, models, views, booking views/forms/urls, commands
+dashboard/    live metrics, charts, comparison panel and CSV
+templates/    base.html, registration/login.html, venues/, courses/, timetable/, bookings/, dashboard/, includes/
+docs/results/ generated weight sensitivity CSV and Markdown tables
 seed/         seed_demo_data management command
 tests/        pytest suite
 ```
