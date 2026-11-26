@@ -157,6 +157,17 @@ def placement_violations(
     )
 
 
+def unallocated_results_for_run(run: TimetableRun) -> list[UnallocatedResult]:
+    """Stored failures as engine dataclasses for live metric recomputation."""
+    return [
+        UnallocatedResult(
+            _session_from_request(item.session_request, item.occurrence_index),
+            item.reason,
+        )
+        for item in run.unallocated_sessions.select_related("session_request__course")
+    ]
+
+
 def recompute_run_metrics(run: TimetableRun) -> dict:
     """Recalculate all metrics from stored results; clash count is recomputed."""
     placed = [
