@@ -217,14 +217,10 @@ def apply_manual_edit(
     return allocation
 
 
-@transaction.atomic
-def generate_timetable(algorithm: str = Algorithm.SMART, activate: bool = True) -> TimetableRun:
-    """Generate and persist a timetable run; return the saved ``TimetableRun``."""
-    if algorithm not in Algorithm.values:
-        raise ValueError(f"Unknown algorithm: {algorithm!r}")
-
+def current_engine_inputs():
+    """Read the current venues/requests into pure engine inputs (no writes)."""
     venues = Venue.objects.filter(is_active=True).select_related("building")
-    venue_data = [_venue_data(venue) for venue in venues]
+    venue_inputs = [_venue_data(venue) for venue in venues]
 
     sessions: list[SessionData] = []
     request_by_key: dict[tuple[str, int], SessionRequest] = {}
@@ -235,9 +231,18 @@ def generate_timetable(algorithm: str = Algorithm.SMART, activate: bool = True) 
             request_by_key[(occurrence.course_code, occurrence.occurrence_index)] = (
                 session_request
             )
+    return venue_inputs, sessions, request_by_key
 
+
+@transaction.atomic
+def generate_timetable(algorithm: str = Algorithm.SMART, activate: bool = True) -> TimetableRun:
+    """Generate and persist a timetable run; return the saved ``TimetableRun``."""
+    if algorithm not in Algorithm.values:
+        raise ValueError(f"Unknown algorithm: {algorithm!r}")
+
+    venue_inputs, sessions, request_by_key = current_engine_inputs()
     engine = smart_allocate if algorithm == Algorithm.SMART else first_fit_allocate
-    output = engine(venue_data, sessions)
+    output = engine(venue_inputs, sessions)
 
     if activate:
         TimetableRun.objects.filter(is_active=True).update(is_active=False)
@@ -281,6 +286,15 @@ def generate_timetable(algorithm: str = Algorithm.SMART, activate: bool = True) 
         ]
     )
     return run
+
+
+def compare_algorithms() -> dict[str, dict]:
+    """Run both algorithms in memory on the current data without changing the DB."""
+    venues, sessions, _ = current_engine_inputs()
+    return {
+        Algorithm.SMART: dict(smart_allocate(venues, sessions).metrics),
+        Algorithm.FIRST_FIT: dict(first_fit_allocate(venues, sessions).metrics),
+    }
 
 
 # ---------------------------------------------------------------------------
