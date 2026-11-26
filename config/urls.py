@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import include, path
 
+from allocation import public_views
 from dashboard import views as dashboard_views
 
 urlpatterns = [
@@ -11,6 +12,7 @@ urlpatterns = [
     path('', dashboard_views.home, name='dashboard'),
     path('dashboard/compare/', dashboard_views.compare_algorithms, name='comparison'),
     path('dashboard/comparison.csv', dashboard_views.comparison_csv, name='comparison_csv'),
+    path('public/', public_views.student_timetable, name='public_timetable'),
     path('venues/', include('venues.urls')),
     path('courses/', include('courses.urls')),
     path('timetable/', include('allocation.urls')),
