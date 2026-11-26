@@ -1,7 +1,7 @@
-"""Timetable screens: weekly grid, generation and CSV export (Phase 4)."""
+"""Timetable screens: weekly grid, generation and CSV export."""
 
 import csv
-from datetime import date
+from datetime import date, timedelta
 from hashlib import sha256
 
 from django.contrib import messages
@@ -9,6 +9,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, render
+from django.utils import timezone
 from django.views import View
 
 from accounts.mixins import AdminRequiredMixin
@@ -23,10 +24,13 @@ from .services import (
     active_allocations,
     allocation_result,
     apply_manual_edit,
+    approved_bookings_for_week,
+    booking_conflicts,
     generate_timetable,
     placement_violations,
     session_for_allocation,
     venue_data,
+    weekday_key,
 )
 
 VIEW_CHOICES = (
@@ -85,6 +89,39 @@ def _lecturer_label(lecturer):
     return lecturer.get_full_name().strip() or lecturer.username
 
 
+def _week_start(raw):
+    """Normalise a week query value (YYYY-MM-DD) to its Monday."""
+    if raw:
+        try:
+            chosen = date.fromisoformat(raw)
+        except ValueError:
+            chosen = timezone.localdate()
+    else:
+        chosen = timezone.localdate()
+    return chosen - timedelta(days=chosen.weekday())
+
+
+def _week_context(request, week_start):
+    """Prev/next/today links that preserve the current view and selection."""
+    today_start = timezone.localdate() - timedelta(
+        days=timezone.localdate().weekday()
+    )
+
+    def link(target):
+        params = request.GET.copy()
+        params["week"] = target.isoformat()
+        return f"{request.path}?{params.urlencode()}"
+
+    return {
+        "week_start": week_start,
+        "week_end": week_start + timedelta(days=len(DAYS) - 1),
+        "week_prev_url": link(week_start - timedelta(days=7)),
+        "week_next_url": link(week_start + timedelta(days=7)),
+        "week_today_url": link(today_start),
+        "is_current_week": week_start == today_start,
+    }
+
+
 def _block(allocation, view):
     course = allocation.session_request.course
     venue = allocation.venue
@@ -100,6 +137,10 @@ def _block(allocation, view):
         "day": allocation.day,
         "start": allocation.start_time,
         "is_manual": allocation.is_manual,
+        "is_booking": False,
+        "can_edit": True,
+        "date_label": "",
+        "conflicts": [],
         "code": course.code,
         "title": course.title,
         "lecturer": _lecturer_label(course.lecturer),
@@ -127,20 +168,72 @@ def _block(allocation, view):
     }
 
 
-def _choices(allocations, view, user):
+def _booking_block(booking, view, conflicts):
+    """An approved extra class shown only in the week it occurs."""
+    course = booking.course
+    venue = booking.venue
+    background, text_colour = _course_colour(course.code)
+    day = weekday_key(booking.date)
+    end = booking.start_hour + booking.duration_hours
+    time_label = f"{booking.start_hour:02d}:00–{end:02d}:00"
+    explanation = f"Approved extra class. Reason: {booking.reason}"
+    if booking.decision_note:
+        explanation += f" Decision note: {booking.decision_note}"
+    if conflicts:
+        explanation += " Warning: " + "; ".join(conflicts)
+
+    return {
+        "id": booking.pk,
+        "venue_id": venue.pk,
+        "day": day,
+        "start": booking.start_hour,
+        "end": end,
+        "code": course.code,
+        "title": course.title,
+        "lecturer": _lecturer_label(booking.lecturer),
+        "lecturer_id": booking.lecturer_id,
+        "venue": venue.name,
+        "building": venue.building.name,
+        "capacity": venue.capacity,
+        "expected": booking.expected_students,
+        "day_label": DAY_LABELS[day],
+        "date_label": booking.date.strftime("%d %b %Y"),
+        "time": time_label,
+        "score": "—",
+        "explanation": explanation,
+        "secondary": (
+            _lecturer_label(booking.lecturer) if view == "venue" else venue.name
+        ),
+        "background": background,
+        "text_colour": text_colour,
+        "is_manual": False,
+        "is_booking": True,
+        "can_edit": False,
+        "conflicts": conflicts,
+        "grid_column": DAYS.index(day) + 2,
+        "grid_row": (
+            f"{booking.start_hour - DAY_START + 2} / span {booking.duration_hours}"
+        ),
+    }
+
+
+def _choices(allocations, view, user, bookings=()):
     """Return (options, query-param name) for the selected view."""
     if view == "venue":
         ids = {placed.venue_id for placed in allocations}
+        ids.update(booking.venue_id for booking in bookings)
         items = Venue.objects.filter(pk__in=ids).order_by("name")
         return [{"id": item.pk, "label": item.name} for item in items], "venue"
     if view == "course":
         ids = {placed.session_request.course_id for placed in allocations}
+        ids.update(booking.course_id for booking in bookings)
         items = Course.objects.filter(pk__in=ids).order_by("code")
         return [
             {"id": item.pk, "label": f"{item.code} — {item.title}"} for item in items
         ], "course"
 
     ids = {placed.session_request.course.lecturer_id for placed in allocations}
+    ids.update(booking.lecturer_id for booking in bookings)
     if user.role != User.Role.ADMIN:
         ids = {user.pk}  # By Lecturer is locked to the signed-in lecturer.
     items = User.objects.filter(pk__in=ids).order_by("username")
@@ -191,23 +284,30 @@ def _unallocated_rows(run, user):
 
 @login_required
 def timetable_view(request):
-    """Weekly grid with server-side filtering by role and selected entity."""
+    """Weekly grid with role filtering, week selection and approved extras."""
     is_admin = request.user.role == User.Role.ADMIN
     run = _active_run()
+    week_start = _week_start(request.GET.get("week"))
+    week_context = _week_context(request, week_start)
 
     if run is None:
         return render(
             request,
             "timetable/timetable.html",
-            {"run": None, "is_admin": is_admin},
+            {"run": None, "is_admin": is_admin, **week_context},
         )
 
     allocations = list(_visible_allocations(run, request.user))
+    bookings = list(
+        approved_bookings_for_week(
+            week_start, None if is_admin else request.user.pk
+        )
+    )
     view = request.GET.get("view", "venue" if is_admin else "lecturer")
     if view not in dict(VIEW_CHOICES):
         view = "venue" if is_admin else "lecturer"
 
-    options, param = _choices(allocations, view, request.user)
+    options, param = _choices(allocations, view, request.user, bookings)
     option_ids = {option["id"] for option in options}
     if view == "lecturer" and not is_admin:
         selected = request.user.pk
@@ -219,18 +319,30 @@ def timetable_view(request):
 
     if view == "venue":
         filtered = [placed for placed in allocations if placed.venue_id == selected]
+        week_bookings = [item for item in bookings if item.venue_id == selected]
     elif view == "course":
         filtered = [
             placed
             for placed in allocations
             if placed.session_request.course_id == selected
         ]
+        week_bookings = [item for item in bookings if item.course_id == selected]
     else:
         filtered = [
             placed
             for placed in allocations
             if placed.session_request.course.lecturer_id == selected
         ]
+        week_bookings = [
+            item for item in bookings if item.lecturer_id == selected
+        ]
+
+    placements = active_allocations() if week_bookings else []
+    blocks = [_block(placed, view) for placed in filtered]
+    blocks.extend(
+        _booking_block(item, view, booking_conflicts(item, placements))
+        for item in week_bookings
+    )
 
     return render(
         request,
@@ -244,7 +356,7 @@ def timetable_view(request):
             "options": options,
             "selection_param": param,
             "selected": selected,
-            "blocks": [_block(placed, view) for placed in filtered],
+            "blocks": blocks,
             "days": [
                 {"key": day, "label": DAY_LABELS[day], "column": index + 2}
                 for index, day in enumerate(DAYS)
@@ -262,6 +374,7 @@ def timetable_view(request):
                 {"key": day, "label": DAY_LABELS[day]} for day in DAYS
             ],
             "edit_start_hours": list(range(DAY_START, DAY_END)),
+            **week_context,
         },
     )
 

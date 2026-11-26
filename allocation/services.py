@@ -4,6 +4,9 @@ Views should call the functions here rather than the engine directly, so all
 ORM conversion, validation and persistence stays in one place.
 """
 
+from datetime import timedelta
+from typing import Sequence
+
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
@@ -290,6 +293,22 @@ def weekday_key(target_date) -> str:
     return DAYS[target_date.weekday()]
 
 
+def approved_bookings_for_week(week_start, lecturer_id: int | None = None):
+    """Approved classes in Monday-Friday of one week, filtered by lecturer."""
+    queryset = (
+        BookingRequest.objects.filter(
+            status=BookingStatus.APPROVED,
+            date__range=(week_start, week_start + timedelta(days=len(DAYS) - 1)),
+        )
+        .exclude(venue_id=None)
+        .select_related("course", "lecturer", "venue__building")
+        .order_by("date", "start_hour", "pk")
+    )
+    if lecturer_id is not None:
+        queryset = queryset.filter(lecturer_id=lecturer_id)
+    return queryset
+
+
 def session_for_booking(booking: BookingRequest) -> SessionData:
     """Engine input for an ad-hoc request, including lecturer-owned defaults."""
     return SessionData(
@@ -389,7 +408,9 @@ def alternative_times(
     return options[:limit]
 
 
-def booking_conflicts(booking: BookingRequest) -> list[str]:
+def booking_conflicts(
+    booking: BookingRequest, placements: Sequence[AllocationResult] | None = None
+) -> list[str]:
     """Compute (never store) clashes with the current weekly timetable."""
     if booking.status != BookingStatus.APPROVED or booking.venue_id is None:
         return []
@@ -398,7 +419,7 @@ def booking_conflicts(booking: BookingRequest) -> list[str]:
         session_for_booking(booking),
         weekday_key(booking.date),
         booking.start_hour,
-        active_allocations(),
+        active_allocations() if placements is None else placements,
     )
 
 

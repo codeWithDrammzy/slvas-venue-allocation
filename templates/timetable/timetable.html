@@ -62,6 +62,21 @@
   </div>
 </section>
 
+<section aria-labelledby="week-heading" class="card mb-6 flex flex-wrap items-center justify-between gap-4 p-5">
+  <div>
+    <h2 id="week-heading" class="text-base font-semibold text-slate-900">Week of {{ week_start|date:"d M Y" }}</h2>
+    <p class="mt-1 text-sm text-slate-600">
+      Regular sessions repeat every week. Extra classes appear only in their own week.
+      {% if is_current_week %}<span class="badge-active ml-2">Current week</span>{% endif %}
+    </p>
+  </div>
+  <nav class="flex flex-wrap gap-2" aria-label="Week navigation">
+    <a href="{{ week_prev_url }}" class="btn-secondary">Previous week</a>
+    <a href="{{ week_today_url }}" class="btn-secondary">This week</a>
+    <a href="{{ week_next_url }}" class="btn-secondary">Next week</a>
+  </nav>
+</section>
+
 <section aria-labelledby="view-heading" class="mb-6">
   <h2 id="view-heading" class="sr-only">Timetable view</h2>
   <nav class="flex flex-wrap gap-2 border-b border-slate-200" aria-label="Timetable views">
@@ -76,6 +91,7 @@
   {% if options %}
   <form method="get" class="card mt-4 flex flex-wrap items-end gap-4 p-5" role="search">
     <input type="hidden" name="view" value="{{ view }}">
+    <input type="hidden" name="week" value="{{ week_start|date:'Y-m-d' }}">
     <div class="min-w-[16rem] flex-1">
       <label for="timetable-selection" class="form-label">Select {{ view }}</label>
       <select id="timetable-selection" name="{{ selection_param }}" class="form-input mt-1.5"
@@ -111,10 +127,12 @@
 
     {% for block in blocks %}
     <button type="button" data-detail-open
-            class="relative z-10 flex flex-col items-start justify-center overflow-hidden rounded border border-black/10 px-2 py-1 text-left focus:outline-none focus:ring-2 focus:ring-primary/60 {{ block.background }} {{ block.text_colour }}"
+            class="relative z-10 flex flex-col items-start justify-center overflow-hidden rounded px-2 py-1 text-left focus:outline-none focus:ring-2 focus:ring-primary/60
+                   {% if block.conflicts %}border-2 border-danger{% elif block.is_booking %}border-2 border-dashed border-primary{% else %}border border-black/10{% endif %}
+                   {{ block.background }} {{ block.text_colour }}"
             style="grid-column: {{ block.grid_column }}; grid-row: {{ block.grid_row }};"
-            title="{{ block.code }} — {{ block.secondary }} — {{ block.time }}"
-            aria-label="{{ block.code }}, {{ block.secondary }}, {{ block.time }}. Show details."
+            title="{% if block.is_booking %}Extra class · {{ block.date_label }} · {% endif %}{{ block.code }} — {{ block.secondary }} — {{ block.time }}"
+            aria-label="{% if block.is_booking %}Extra class on {{ block.date_label }}, {% endif %}{{ block.code }}, {{ block.secondary }}, {{ block.time }}. Show details."
             data-code="{{ block.code }}"
             data-title="{{ block.title }}"
             data-lecturer="{{ block.lecturer }}"
@@ -122,7 +140,7 @@
             data-building="{{ block.building }}"
             data-capacity="{{ block.capacity }}"
             data-expected="{{ block.expected }}"
-            data-time="{{ block.day_label }} {{ block.time }}"
+            data-time="{% if block.is_booking %}{{ block.date_label }} · {% endif %}{{ block.day_label }} {{ block.time }}"
             data-score="{{ block.score }}"
             data-explanation="{{ block.explanation }}"
             data-id="{{ block.id }}"
@@ -130,10 +148,19 @@
             data-day="{{ block.day }}"
             data-start="{{ block.start }}"
             data-end="{{ block.end }}"
+            data-date="{{ block.date_label }}"
+            data-booking="{% if block.is_booking %}true{% else %}false{% endif %}"
+            data-can-edit="{% if block.can_edit %}true{% else %}false{% endif %}"
+            data-conflicts="{{ block.conflicts|join:'; ' }}"
             data-manual="{% if block.is_manual %}true{% else %}false{% endif %}">
       <span class="w-full truncate text-xs font-semibold">{{ block.code }}</span>
+      {% if block.is_booking %}
+      <span class="w-full truncate text-[11px] font-medium">Extra class · {{ block.date_label }}</span>
+      {% else %}
       <span class="w-full truncate text-[11px]">{{ block.secondary }}</span>
+      {% endif %}
       <span class="w-full truncate text-[10px] opacity-80">{{ block.time }}</span>
+      {% if block.conflicts %}<span class="w-full truncate text-[9px] font-semibold text-red-800">Conflicts with timetable</span>{% endif %}
       {% if block.is_manual %}<span class="absolute right-1 top-1 rounded bg-white/80 px-1 text-[9px] font-semibold uppercase">Manual</span>{% endif %}
     </button>
     {% empty %}
@@ -184,6 +211,8 @@
       <div class="flex items-center gap-2">
         <h2 id="detail-title" class="text-lg font-semibold text-slate-900" data-field="code"></h2>
         <span data-detail-manual hidden class="badge-info uppercase">Manual</span>
+        <span data-detail-booking hidden class="badge-warning uppercase">Extra class</span>
+        <span data-detail-conflict hidden class="badge-danger">Conflicts with timetable</span>
       </div>
       <p class="mt-1 text-sm text-slate-600" data-field="title"></p>
     </div>
@@ -195,6 +224,10 @@
     </div>
   </div>
   <dl class="mt-5 grid gap-4 sm:grid-cols-2">
+    <div data-booking-detail hidden>
+      <dt class="text-xs font-medium uppercase tracking-wide text-slate-600">Date</dt>
+      <dd class="mt-1 text-sm text-slate-900" data-field="date"></dd>
+    </div>
     <div>
       <dt class="text-xs font-medium uppercase tracking-wide text-slate-600">Lecturer</dt>
       <dd class="mt-1 text-sm text-slate-900" data-field="lecturer"></dd>
@@ -277,13 +310,22 @@
       const trigger = event.target.closest('[data-detail-open]');
       if (trigger) {
         selected = trigger;
+        const isBooking = trigger.dataset.booking === 'true';
         ['code', 'title', 'lecturer', 'venue', 'building', 'capacity',
-         'expected', 'time', 'score', 'explanation'].forEach(function (field) {
+         'expected', 'time', 'score', 'explanation', 'date'].forEach(function (field) {
           const target = modal.querySelector('[data-field="' + field + '"]');
           if (target) target.textContent = trigger.dataset[field] || '';
         });
-        const badge = modal.querySelector('[data-detail-manual]');
-        if (badge) badge.hidden = trigger.dataset.manual !== 'true';
+        const manual = modal.querySelector('[data-detail-manual]');
+        if (manual) manual.hidden = trigger.dataset.manual !== 'true';
+        const booking = modal.querySelector('[data-detail-booking]');
+        if (booking) booking.hidden = !isBooking;
+        const dateField = modal.querySelector('[data-booking-detail]');
+        if (dateField) dateField.hidden = !isBooking;
+        const conflict = modal.querySelector('[data-detail-conflict]');
+        if (conflict) conflict.hidden = !trigger.dataset.conflicts;
+        const edit = modal.querySelector('[data-open-edit]');
+        if (edit) edit.hidden = isBooking;
         modal.showModal();
         return;
       }
@@ -304,7 +346,7 @@
     const editButton = modal.querySelector('[data-open-edit]');
     if (editButton) {
       editButton.addEventListener('click', function () {
-        if (!selected) return;
+        if (!selected || selected.dataset.canEdit !== 'true') return;
         const form = document.getElementById('allocation-edit-form');
         const save = document.getElementById('edit-save');
         const pk = selected.dataset.id;
