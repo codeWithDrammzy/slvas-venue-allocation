@@ -27,9 +27,9 @@ def seeded_module(django_db_setup, django_db_blocker):
             transaction.set_rollback(True)
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture(scope="session")
 def generated_runs(seeded_module, django_db_blocker):
-    """One smart (active) and one archived run shared by timetable UI tests."""
+    """One smart (active) and one archived run shared by all integration tests."""
     with django_db_blocker.unblock():
         smart_run = generate_timetable(algorithm="smart", activate=True)
         archived = generate_timetable(algorithm="first_fit", activate=False)
