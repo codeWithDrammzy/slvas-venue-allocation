@@ -59,7 +59,7 @@ def test_admin_dashboard_empty_state_offers_generation(officer_client, shared):
     assert response.status_code == 200
     assert response.context["active_run"] is None
     assert b"No timetable generated yet" in response.content
-    assert b"Generate Timetable" in response.content
+    assert b"Generate timetable" in response.content
 
 
 def _booking(lecturer, course, status):

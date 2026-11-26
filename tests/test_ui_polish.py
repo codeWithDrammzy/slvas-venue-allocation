@@ -134,6 +134,37 @@ def test_small_text_uses_accessible_contrast_colours():
     assert '| `#2342B8` info | `#EAEFFD` soft | 7.18:1 |' in design
 
 
+def _relative_luminance(hex_colour):
+    channels = [int(hex_colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    linear = [
+        value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
+        for value in channels
+    ]
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+
+def _contrast_ratio(foreground, background):
+    first, second = _relative_luminance(foreground), _relative_luminance(background)
+    lighter, darker = max(first, second), min(first, second)
+    return (lighter + 0.05) / (darker + 0.05)
+
+
+def test_every_grid_palette_pair_meets_aa_and_is_recorded():
+    source = (ROOT / 'allocation/views.py').read_text(encoding='utf-8')
+    block = re.search(r'COURSE_PALETTE = \((.*?)\n\)', source, re.S).group(1)
+    pairs = re.findall(r'\("(#[0-9A-F]{6})", "(#[0-9A-F]{6})",', block)
+    design = (ROOT / 'docs/design/design_system.md').read_text(encoding='utf-8')
+
+    assert len(pairs) == 8
+    for foreground, background in pairs:
+        assert _contrast_ratio(foreground, background) >= 4.5, (foreground, background)
+        recorded = [
+            line for line in design.splitlines()
+            if foreground in line and background in line
+        ]
+        assert recorded, f'{foreground} on {background} missing from design system'
+
+
 def test_public_sans_font_files_are_local_and_complete():
     font_dir = ROOT / 'static/vendor/fonts'
     css = (font_dir / 'public-sans.css').read_text(encoding='utf-8')
@@ -227,6 +258,7 @@ def test_shared_copy_uses_sentence_case_and_no_arrow_glyphs():
     assert 'tracking-widest' not in combined
     assert '&rarr;' not in combined
     assert '→' not in combined
+    assert 'Generate Timetable' not in combined
     for stale_class in (
         'bg-primary-dark',
         'text-blue-',

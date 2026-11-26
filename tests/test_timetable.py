@@ -152,6 +152,6 @@ def test_empty_state_when_no_run_exists(officer_client, shared):
 
     assert admin_page.status_code == 200
     assert b"No timetable generated yet" in admin_page.content
-    assert b"Generate Timetable" in admin_page.content
+    assert b"Generate timetable" in admin_page.content
     assert lecturer_page.status_code == 200
     assert b"No timetable has been generated yet" in lecturer_page.content
