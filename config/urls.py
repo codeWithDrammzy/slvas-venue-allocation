@@ -18,3 +18,7 @@ urlpatterns = [
     path('timetable/', include('allocation.urls')),
     path('bookings/', include('allocation.booking_urls')),
 ]
+
+handler403 = 'config.error_views.permission_denied'
+handler404 = 'config.error_views.not_found'
+handler500 = 'config.error_views.server_error'

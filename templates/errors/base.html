@@ -1,0 +1,49 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Error{% endblock %} · SLVAS</title>
+  <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'css/slv.css' %}">
+  <link rel="stylesheet" href="{% static 'vendor/fonts/inter.css' %}">
+  <script src="{% static 'vendor/tailwind-play-cdn.js' %}"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#1E3A8A', accent: '#0D9488', success: '#16A34A',
+            warning: '#D97706', danger: '#DC2626', canvas: '#F8FAFC',
+          },
+          fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'] },
+        },
+      },
+    };
+  </script>
+</head>
+<body class="min-h-full bg-canvas font-sans text-slate-900 antialiased">
+  <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary">Skip to content</a>
+  <header class="border-b border-slate-200 bg-white">
+    <div class="mx-auto flex max-w-7xl items-center gap-3 px-4 py-4 sm:px-6 lg:px-8">
+      <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-sm font-semibold text-white">SL</span>
+      <span class="text-sm font-semibold text-slate-900">Smart Lecture Venue Allocation System</span>
+    </div>
+  </header>
+  <main id="main-content" class="mx-auto flex w-full max-w-2xl flex-col items-center px-4 py-16 sm:px-6">
+    <div class="card w-full p-10 text-center">
+      <p class="text-sm font-semibold uppercase tracking-wide text-accent">{% block code %}Error{% endblock %}</p>
+      <h1 class="mt-3 text-2xl font-semibold text-slate-900">{% block heading %}Something went wrong{% endblock %}</h1>
+      <p class="mx-auto mt-3 max-w-lg text-sm leading-relaxed text-slate-600">{% block message %}{% endblock %}</p>
+      <div class="mt-8 flex flex-wrap justify-center gap-3">
+        {% if request.user.is_authenticated %}
+        <a href="{% url 'dashboard' %}" class="btn-primary">Back to dashboard</a>
+        {% else %}
+        <a href="{% url 'login' %}" class="btn-primary">Go to sign in</a>
+        {% endif %}
+        <a href="{% url 'public_timetable' %}" class="btn-secondary">View student timetable</a>
+      </div>
+    </div>
+  </main>
+</body>
+</html>
