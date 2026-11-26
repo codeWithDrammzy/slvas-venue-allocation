@@ -679,6 +679,76 @@ def compute_metrics(
 
 
 # ---------------------------------------------------------------------------
+# Weight-sensitivity metrics (pure, denominator-aware percentages)
+# ---------------------------------------------------------------------------
+
+
+def preferred_day_usage_percent(allocations: Sequence[AllocationResult]) -> float:
+    """Percent of sessions with a stated preference that landed on one of those days.
+
+    Sessions without a preference are excluded: they cannot be "on" a preferred
+    day. Returns 0.0 when no allocation states a preference.
+    """
+    relevant = [item for item in allocations if item.session.preferred_days]
+    if not relevant:
+        return 0.0
+    on_preferred = sum(
+        1
+        for item in relevant
+        if item.day in item.session.preferred_days
+    )
+    return round(on_preferred / len(relevant) * 100, 2)
+
+
+def same_building_back_to_back_percent(
+    allocations: Sequence[AllocationResult], venues: Sequence[VenueData]
+) -> float:
+    """Percent of adjacent lecturer pairs that are in the same building.
+
+    A pair is adjacent when one immediately ends as the other starts on the same
+    day for the same lecturer. Pairs with an unknown venue are counted as not in
+    the same building. Returns 0.0 when there are no adjacent pairs.
+    """
+    venues_by_id = {venue.id: venue for venue in venues}
+    by_lecturer_day: Dict[Tuple[int, str], List[AllocationResult]] = {}
+    for item in allocations:
+        by_lecturer_day.setdefault((item.session.lecturer_id, item.day), []).append(item)
+
+    pairs = 0
+    same = 0
+    for group in by_lecturer_day.values():
+        ordered = sorted(group, key=lambda item: (item.start, item.end, item.venue_id))
+        for first, second in zip(ordered, ordered[1:]):
+            if first.end != second.start:
+                continue
+            pairs += 1
+            first_venue = venues_by_id.get(first.venue_id)
+            second_venue = venues_by_id.get(second.venue_id)
+            if (
+                first_venue is not None
+                and second_venue is not None
+                and _same_building(first_venue, second_venue)
+            ):
+                same += 1
+    return round(same / pairs * 100, 2) if pairs else 0.0
+
+
+def distinct_day_course_percent(allocations: Sequence[AllocationResult]) -> float:
+    """Percent of courses whose allocated sessions all fall on different days.
+
+    Courses with no allocated session are excluded. Returns 0.0 when there are
+    no allocated courses.
+    """
+    by_course: Dict[str, List[str]] = {}
+    for item in allocations:
+        by_course.setdefault(item.session.course_code, []).append(item.day)
+    if not by_course:
+        return 0.0
+    spread = sum(len(set(days)) == len(days) for days in by_course.values())
+    return round(spread / len(by_course) * 100, 2)
+
+
+# ---------------------------------------------------------------------------
 # Algorithms
 # ---------------------------------------------------------------------------
 
