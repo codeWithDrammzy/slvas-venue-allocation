@@ -1,305 +1,205 @@
 # Smart Lecture Venue Allocation System (SLVAS)
 
-**Student:** Yakubu Adam Adamu — MAAUN/23/CSC/0011
+**Student:** Yakubu Adam Adamu — MAAUN/23/CSC/0011  
+**Status:** Phase 7 complete (polish and handover). See `AGENTS.md` for the phase plan.
 
-SLVAS allocates lecture venues automatically using explicit rules, detects clashes,
-explains every decision, and reports how well space is used. This repository is being
-built phase by phase according to `AGENTS.md`; **Phase 6 (dashboard, comparison and
-weight sensitivity) is complete**.
+SLVAS allocates lecture venues automatically using explicit rules, detects clashes
+instantly, explains every decision, and reports how well space is used. It replaces
+manual semester timetabling with a one-click, testable, explainable workflow.
 
-## Stack
-
-- Django 5.2 + SQLite
-- Django templates, Tailwind CSS (CDN), HTMX (CDN), Chart.js
-- pytest + pytest-django
-
-## Setup on Windows (PowerShell)
-
-Requires Python 3.12 (3.10+ should also work).
+## Quick start (one command, Windows PowerShell)
 
 ```powershell
-cd path\to\LVAS
-
-# 1. Create and activate the virtual environment
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-
-# 2. Install pinned dependencies
-python -m pip install -r requirements.txt
-
-# 3. Create the database schema
-python manage.py migrate
-
-# 4. Create an admin account (see below), then start the server
-python manage.py createsuperuser
-python manage.py runserver
-```
-
-Open <http://127.0.0.1:8000/> — anonymous requests redirect to `/login/`.
-
-If PowerShell blocks the activation script, either allow it for this session:
-
-```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-.\.venv\Scripts\Activate.ps1
-```
-
-or skip activation and call the environment's Python directly:
-
-```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\setup_demo.ps1
 .\.venv\Scripts\python.exe manage.py runserver
 ```
 
-## Creating an admin user
+The script creates `.venv` if missing, installs pinned requirements, migrates,
+seeds deterministic demo data, creates the admin superuser **only if none exists**,
+generates the active smart timetable, and prints the URLs and logins. It is safe to
+run twice. Then open <http://127.0.0.1:8000/> (staff) or
+<http://127.0.0.1:8000/public/> (students, no login).
 
-The custom user model (`accounts.User`) has a `role` of `admin` or `lecturer`
-(default: `lecturer`). The custom user manager forces `role=admin` for every
-superuser, so the standard command is all you need:
+## Impact numbers (from `docs/results/comparison.csv`)
+
+Measured on the seeded dataset with the read-only `compare_algorithms()` service:
+
+| Metric | Smart | First-Fit |
+|---|---:|---:|
+| Allocated sessions | 137 | 137 |
+| Unallocated sessions | 2 | 2 |
+| Clashes | 0 | 0 |
+| Seat utilisation | 77.31% | 68.32% |
+| Wasted seats | 6,635 | 11,245 |
+| Room-hour utilisation | 41.17% | 41.17% |
+| Runtime (ms) | 2395.39 | 311.71 |
+
+Smart improves seat utilisation by **8.99 percentage points** and cuts wasted
+seats by **4,610**, with zero clashes. The extra runtime is the cost of
+evaluating and scoring every feasible slot. Runtime is machine-dependent;
+allocation and utilisation figures are deterministic for the seed data. Full
+definitions and reproduction commands are in `docs/evaluation.md`.
+
+## Features
+
+- **Roles:** Admin (timetable officer) and Lecturer; anonymous public student page.
+- **Data management:** buildings, venues (capacity, type, facilities, maintenance),
+  courses, lecturers, session requests; search, filters and validation.
+- **Smart allocation:** seven hard constraints plus weighted soft scoring
+  (`0.5*fit + 0.2*day_pref + 0.2*proximity + 0.1*spread`), deterministic greedy
+  most-constrained-first order, and a stored “Why this venue?” explanation for every
+  placement. Unallocatable sessions keep a specific reason.
+- **Baseline:** unscored `first_fit_allocate()` for a read-only Smart vs First-Fit
+  comparison on the dashboard.
+- **Timetable UI:** weekly grid by venue/lecturer/course, week selector, CSV export,
+  clash outlines, and detail popovers.
+- **Manual override:** live HTMX clash check with plain-English violations and
+  scored alternatives; clashing saves are blocked server-side in a transaction.
+- **Bookings:** lecturer extra-class requests with live free-venue suggestions;
+  admin approve/reject queue; approved classes appear on the grid in their week.
+- **Analytics:** KPI cards, utilisation/peak-hour/fit charts, most/least used venues,
+  and the comparison panel.
+- **Public student timetable:** `/public/` shows only course code, title, venue,
+  building, day and time; GET-only, print stylesheet, no staff-only fields.
+- **Polish and handover:** custom 403/404/500 pages, offline vendored assets,
+  accessible forms and focus rings, password change, environment-based config.
+
+## Tech stack
+
+- Django 5.2 + SQLite (Python 3.10+)
+- Django templates, Tailwind CSS (vendored play script for the demo), HTMX,
+  Chart.js, Inter woff2 — all local under `static/vendor/`
+- pytest + pytest-django
+- Pure allocation engine (`allocation/engine.py`) with no Django imports
+
+The Tailwind play script is acceptable for this offline demo; a production build
+would compile a small CSS file with the Tailwind CLI. No other frontend service is
+required to run the project.
+
+## Manual setup (alternative to the script)
+
+Requires Python 3.10+ (3.12 recommended).
 
 ```powershell
-python manage.py createsuperuser
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe manage.py migrate
+.\.venv\Scripts\python.exe manage.py createsuperuser
+.\.venv\Scripts\python.exe manage.py seed_demo_data
+.\.venv\Scripts\python.exe manage.py generate_timetable --algorithm smart
+.\.venv\Scripts\python.exe manage.py runserver
 ```
 
-To create a lecturer instead, use the Django admin at
-<http://127.0.0.1:8000/admin/> and select **Role = Lecturer**, or create one in
-the shell with `User.objects.create_user(..., role='lecturer')`.
+If PowerShell blocks activation scripts, use `Set-ExecutionPolicy -Scope Process
+-ExecutionPolicy Bypass` for the current session, or call
+`.\.venv\Scripts\python.exe` directly as shown.
 
-A local demo superuser already exists in `db.sqlite3` (`admin` / `Admin123!`).
-Change this password before using the project anywhere beyond a local demo.
+## Demo logins
 
-To rebuild the database from scratch, delete `db.sqlite3` and re-run `migrate`.
+| Role | Username | Password |
+|---|---|---|
+| Admin / timetable officer | `admin` | `Admin123!` |
+| Lecturer | `lecturer1` | `Lecturer123!` |
 
-## Seed demo data
+Students do not log in; they use `/public/`. **Change these demo passwords before
+using the project anywhere beyond a local demo.** Signed-in users can change their
+own password from the user menu → **Change password**.
+
+## Useful commands
 
 ```powershell
+# Data
 python manage.py seed_demo_data
 python manage.py seed_demo_data --reset
-```
-
-The command is deterministic and safe to run twice: it creates 6 buildings, 13 venues
-(12 active, 1 under maintenance), 14 lecturers (`lecturer1` ... `lecturer14`, password
-`Lecturer123!`) and 70 courses with session requests. It prints a summary table with
-the demand ratio (251 requested hours / 600 available hours = 41.8%) and the two
-deliberate hard cases: `GST101` (480 students, projector + PA, 3 x 3h) and `CSC499`
-(a computer lab for 150 students, which cannot be allocated). `--reset` deletes only
-seeded records before recreating them; admin users are never deleted.
-
-## Allocation engine (Phase 3)
-
-```powershell
 python manage.py generate_timetable --algorithm smart
 python manage.py generate_timetable --algorithm first_fit --no-activate
-```
 
-`allocation/engine.py` is pure Python (no Django imports). It expands each
-`SessionRequest` into weekly occurrences and places them with seven named hard
-constraints (active venue, capacity, type, facilities, venue free, lecturer free,
-course self-clash) and a weighted soft score
-`0.5*fit + 0.2*day_pref + 0.2*proximity + 0.1*spread`. Every allocation stores a
-human-readable `explanation`; every failure stores a specific `reason`.
-`first_fit_allocate()` is the unscored baseline. Runs are persisted by
-`allocation/services.py` as `TimetableRun` rows with `Allocation` and
-`UnallocatedSession` children; `--no-activate` archives a run instead of making it
-the single active timetable.
-
-Measured on the seeded dataset (137 placed sessions, 2 unplaced `CSC499` occurrences):
-
-| Metric | Smart | First-Fit |
-|---|---:|---:|
-| Allocated sessions | 137 | 137 |
-| Unallocated sessions | 2 | 2 |
-| Clashes | 0 | 0 |
-| Seat utilisation | 77.31% | 68.32% |
-| Wasted seats | 6,635 | 11,245 |
-| Room-hour utilisation | 41.17% | 41.17% |
-| Runtime | 1480.18 ms | 151.00 ms |
-
-Metrics are recomputed from the results by `find_clashes()` and
-`compute_metrics()`; clash counts are never taken from allocator bookkeeping.
-Room-hour utilisation is identical because both algorithms place the same number
-of booked hours. Seat utilisation and wasted seats are percentages/counts over
-placed sessions, so the unallocatable lab course is excluded from both.
-
-## Using the timetable (Phase 4)
-
-Open <http://127.0.0.1:8000/timetable/> (the **Timetable** sidebar link). If no active
-run exists, admins see a **Generate Timetable** call to action and lecturers see a
-"no timetable generated yet" message.
-
-- **Generate Timetable** (admin only) asks for confirmation, replaces the active run
-  with a new smart run, and reports the metrics in a toast. The same button is on the
-  dashboard. Lecturers receive HTTP 403 from the endpoint.
-- **View tabs** — *By Venue*, *By Lecturer*, *By Course* — each with a selector.
-  The selection is in the URL query string, so views are linkable. Lecturers are
-  locked to their own sessions in every view.
-- **Weekly grid** — Mon–Fri, 08:00–18:00. Blocks span their full duration, are
-  coloured consistently per course, and show the course code, venue or lecturer, and
-  time. Click or focus a block and press Enter for course, lecturer, venue/building,
-  capacity, expected students, time, score and the stored **Why this venue?**
-  explanation. Esc or the backdrop closes the dialog. On tablets the grid scrolls
-  horizontally.
-- **Unallocated sessions** appears below the grid on every view, showing the course,
-  lecturer, student count and reason (admins see all; lecturers only their own).
-- **CSV export**: <http://127.0.0.1:8000/timetable/export.csv> downloads the active
-  run for today's date, with one row per placement. Admins get all rows, lecturers
-  only their own. Cells beginning with `=`, `+`, `-` or `@` are prefixed with `'` to
-  block spreadsheet formula injection.
-
-## Manual edits and booking requests (Phase 5)
-
-### Manual edits (admin only)
-
-Open a timetable block and choose **Edit** in the detail dialog. The form shows the
-venue, day and start; duration stays fixed by the session. Every change triggers an
-HTMX check against `check_placement()` in `allocation/engine.py`:
-
-- a green **No conflicts** message when the move is valid, or
-- a red list of every violated hard constraint in plain English, plus up to five
-  scored alternatives from `suggest_placements()` that fill the form when clicked.
-
-**Save** stays disabled while any violation is shown. The server re-runs the same
-engine check inside `transaction.atomic` before saving, so a stale live check cannot
-write a clash. A saved move sets `is_manual`, `edited_by` and `edited_at`, rewrites the
-explanation as `Manually assigned by <admin>: <venue>, <Day> HH:00-HH:00`, and
-recomputes and stores all run metrics (the clash count comes from `find_clashes()`).
-Edited blocks and the detail dialog show a **Manual** badge. The **Generate
-Timetable** confirmation now states how many manual edits the new run will discard.
-
-The validation and suggestion helpers are pure Python and share the same hard and
-soft rules as `smart_allocate()`, so the engine, the live check and the server-side
-save cannot disagree.
-
-### Booking requests
-
-Lecturers use the **Bookings** sidebar link for **My requests** and **New request**.
-Course values (students, venue type, facilities) are defaults and may be changed.
-Requests are accepted only for the lecturer's own course, on a Mon–Fri date from
-today onward, ending by 18:00. The form previews suitable free venues live via
-HTMX; if none is free, it offers the nearest times with space. Lecturers can cancel
-only their own **pending** requests.
-
-Admins use **Bookings → approval queue** (pending first, with status filter and
-lecturer/course search). The queue badge in the sidebar shows the pending count.
-**Approve** chooses one of the current suggestions (top score by default) and
-re-validates inside a transaction; **Reject** requires a note. Approval availability
-combines the active weekly timetable on that weekday and already-approved bookings
-on that exact date.
-
-The timetable now has a week selector (**Previous week**, **This week**, **Next
-week**). Regular sessions repeat every week; approved bookings appear as
-dashed-border **Extra class** blocks only in their week, in *By Venue*, *By
-Lecturer* and *By Course*, and in the detail popover. If a later generation or
-manual edit makes an approved future booking clash with the weekly timetable, a
-red **Conflicts with timetable** badge is computed on the fly (never stored) in
-both the queue and the grid.
-
-## Dashboard and evaluation (Phase 6)
-
-Open <http://127.0.0.1:8000/> (the **Dashboard** sidebar link). It always reads the
-active run and recomputes metrics from the current `Allocation` rows, so manual edits
-are reflected immediately. Clash counts come from `find_clashes()`, never from stored
-run metrics.
-
-- **Admin dashboard** — four KPI cards (clashes, seat utilisation, room-hour
-  utilisation and unallocated sessions), wasted-seat and pending-booking chips,
-  room-hour utilisation by venue, sessions in progress by hour and weekday, seat-fit
-  distribution, and the five most/least used venues. Charts use Chart.js, receive
-  data through `json_script`, include titles/axis labels/tooltips and have accessible
-  text summaries. Without an active run, admins see a **Generate Timetable** call to
-  action.
-- **Lecturer dashboard** — a separate server-rendered summary limited to that
-  lecturer's own sessions, hours, buildings and booking counts. It has no charts or
-  comparison controls.
-- **Smart vs First-Fit** — the admin-only **Run comparison** button re-runs both
-  algorithms in memory on the current data. It shows allocated/unallocated counts,
-  clashes, seat utilisation, wasted seats, room-hour utilisation and runtime, with a
-  computed delta and plain-English note for each metric, plus a wasted-seats chart.
-  Nothing is written to the database and the active run does not change. The same
-  numbers are available through **Download comparison CSV**; lecturers get HTTP 403
-  on both endpoints.
-
-A measured in-memory comparison on the current seed data returned:
-
-| Metric | Smart | First-Fit |
-|---|---:|---:|
-| Allocated sessions | 137 | 137 |
-| Unallocated sessions | 2 | 2 |
-| Clashes | 0 | 0 |
-| Seat utilisation | 77.31% | 68.32% |
-| Wasted seats | 6,635 | 11,245 |
-| Room-hour utilisation | 41.17% | 41.17% |
-| Runtime | 1480.18 ms | 151.00 ms |
-
-### Commands
-
-```powershell
-python manage.py generate_timetable --algorithm smart
+# Evaluation
 python manage.py weight_experiment
+python -m pytest -q
+
+# Checks
+python manage.py check
+python manage.py check --deploy
+python manage.py makemigrations --check
 ```
 
-`generate_timetable` creates and activates a persisted run for the dashboard.
-`weight_experiment` runs six scoring-weight presets plus the unscored `first_fit`
-baseline in memory and prints a table. It is read-only on the database and writes
-`docs/results/weight_sensitivity.csv` and `docs/results/weight_sensitivity.md`; the
-default weights and the baseline are unchanged. Those committed files contain the
-full measured table and generated three-sentence summary.
+`weight_experiment` rewrites `docs/results/weight_sensitivity.csv` and `.md`.
+The committed sensitivity table is:
 
-## Tests
+| Preset | Allocated | Unallocated | Clashes | Seat utilisation % | Wasted seats | Preferred-day % | Same-building % | Different-days % |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| default | 137 | 2 | 0 | 77.31 | 6635 | 91.67 | 94.67 | 36.23 |
+| fit-heavy | 137 | 2 | 0 | 77.35 | 6655 | 83.33 | 79.55 | 82.61 |
+| proximity-heavy | 137 | 2 | 0 | 71.6 | 10085 | 70.83 | 100.0 | 42.03 |
+| day-pref-heavy | 137 | 2 | 0 | 74.05 | 8605 | 93.75 | 97.62 | 43.48 |
+| spread-heavy | 137 | 2 | 0 | 75.18 | 7755 | 66.67 | 83.72 | 100.0 |
+| equal | 137 | 2 | 0 | 72.79 | 9095 | 89.58 | 91.8 | 84.06 |
+| first_fit | 137 | 2 | 0 | 68.32 | 11245 | 18.75 | 56.18 | 42.03 |
 
-```powershell
-.\.venv\Scripts\python.exe -m pytest -v
+Source: `docs/results/weight_sensitivity.md`. The default weights were not changed
+in Phase 7.
+
+## Configuration
+
+`DJANGO_SECRET_KEY`, `DJANGO_DEBUG` and `DJANGO_ALLOWED_HOSTS` are read from the
+environment; see `.env.example`. Without them the app uses safe offline-demo
+defaults (`DEBUG=True`, localhost hosts, demo-only key). A real key is mandatory
+when `DEBUG=False`. HTTPS-only warnings from `check --deploy` are documented and
+explained in `docs/security_notes.md`; nothing was weakened to silence them.
+No `.env` file is committed.
+
+## Project layout
+
+```text
+LVAS/
+  config/       settings, urls, WSGI, custom error views
+  accounts/     custom User(role), auth forms, role mixin
+  venues/       Building, Venue, Facility and CRUD
+  courses/      Course, SessionRequest and CRUD
+  allocation/   engine.py, services.py, models, staff views, public view
+  dashboard/    metrics, charts, read-only comparison
+  seed/         seed_demo_data management command
+  templates/    base/public/error layouts and all screens
+  static/       css, favicon, vendor assets (Tailwind, HTMX, Chart.js, Inter)
+  tests/        pytest suites and shared fixtures
+  docs/         design docs, audit, evaluation and results
+  scripts/      setup_demo.ps1
 ```
 
-`pytest.ini` points pytest-django at `config.settings`. The suite covers the Phase 0
-login/redirect checks, Phase 1 model validation/CRUD/permissions, Phase 2 seed
-idempotency/reset/calibration, Phase 3 engine tests (no database) plus seeded-data
-integration tests for both algorithms, Phase 4 timetable pages, role filtering,
-generation, CSV export and empty states, Phase 5 engine helpers, manual-edit
-revalidation/audit/metrics, booking availability, approvals, cancellations, role
-enforcement and grid integration, and Phase 6 live dashboard data/UI, lecturer
-isolation, read-only algorithm comparison and the weight experiment. Demo seed data
-is shared once per test session and generated runs per module, with per-test rollback,
-to keep the full suite under 60 seconds.
+## Documentation index
 
-## Current state
+- `docs/erd.md` — entity–relationship diagram (Mermaid)
+- `docs/engine_flowchart.md` — smart allocator flowchart, 7 constraints, 4 weights
+- `docs/architecture.md` — layered architecture and app layout
+- `docs/use_cases.md` — Admin, Lecturer and Student use cases
+- `docs/evaluation.md` — measured results and exact reproduction commands
+- `docs/demo_script.md` — 7-minute defence walkthrough
+- `docs/ui_audit.md` — screen-by-screen empty/error/loading audit
+- `docs/security_notes.md` — environment config, CSRF, `check --deploy` reasoning
+- `docs/limitations.md` — honest MVP limits and future work
+- `docs/results/` — committed comparison and weight-sensitivity data
 
-- Custom `accounts.User` with `role`; `createsuperuser` produces an admin
-- Base layout with sidebar, top bar/user menu, Tailwind palette, HTMX and Inter
-- Styled login page and a live dashboard with four KPI cards and three Chart.js charts
-- Admin: venue list/search/filters, create/edit, deactivate/reactivate (no hard delete)
-- Admin: building and facility lists with inline add/edit; course CRUD with session
-  request fields on one form and a non-blocking "no suitable venue" warning
-- Lecturers: read-only access to their own courses only; other pages return HTTP 403
-- Deterministic `seed_demo_data` command with `--reset` (6 buildings, 13 venues,
-  14 lecturers, 70 courses, two marked hard cases)
-- Pure-Python allocation engine with named hard constraints, weighted scoring,
-  explanations, clash checker, metrics and a first-fit baseline; runs persisted via
-  `generate_timetable` service/command and the **Generate Timetable** UI action
-- Weekly timetable with stable per-course colours, accessible detail dialog,
-  unallocated panel and CSV export (admins see all; lecturers only their own)
-- Admin-only manual override with live clash check, ranked alternatives, atomic
-  server revalidation, audit fields, recomputed metrics and a real manual-edit count
-- Lecturer booking requests with live free-venue preview and cancellation; admin
-  approval queue with revalidated approve and noted reject
-- Week selector and approved extra-class blocks in all three timetable views, with
-  on-the-fly conflict badges
-- Live admin dashboard with KPIs, utilisation/fit/peak charts, venue rankings and a
-  lecturer-only summary; admin-only in-memory comparison panel and CSV
-- Read-only weight sensitivity command with committed CSV/Markdown results
-- Enabled sidebar links: Dashboard, Timetable, Venues, Courses, Bookings. Settings
-  remains disabled until a later phase
+## Limitations
 
-## Layout
+Greedy allocation is fast and explainable but not globally optimal; results use one
+synthetic dataset; regenerating does not automatically rebook approved extra
+classes; only one semester is active at a time; notifications, portal integration
+and multi-campus support are out of scope. See `docs/limitations.md`.
 
-```
-config/       settings, urls
-accounts/     custom user + role
-venues/       Building, Venue, Facility models, forms and screens
-courses/      Course, SessionRequest models, forms and screens
-allocation/   engine.py (pure Python), services.py, models, views, booking views/forms/urls, commands
-dashboard/    live metrics, charts, comparison panel and CSV
-templates/    base.html, registration/login.html, venues/, courses/, timetable/, bookings/, dashboard/, includes/
-docs/results/ generated weight sensitivity CSV and Markdown tables
-seed/         seed_demo_data management command
-tests/        pytest suite
-```
+## Screenshots
+
+Capture these into `docs/screenshots/` (placeholders — not yet captured):
+
+| Filename | Screen |
+|---|---|
+| `01-login.png` | Sign-in page |
+| `02-dashboard.png` | Admin dashboard: KPI cards and charts |
+| `03-timetable-grid.png` | Weekly grid with coloured blocks and “Why this venue?” dialog |
+| `04-hard-cases.png` | GST101 in Main Auditorium and CSC499 in the unallocated panel |
+| `05-clash-check.png` | Manual edit blocked with violations and alternatives |
+| `06-booking-queue.png` | Admin approval queue |
+| `07-approved-booking.png` | Approved extra class on the grid in its week |
+| `08-comparison.png` | Smart vs First-Fit comparison panel |
+| `09-public-timetable.png` | Public student timetable (By Course and By Venue) |
+| `10-weight-experiment.png` | Terminal output of `python manage.py weight_experiment` |
