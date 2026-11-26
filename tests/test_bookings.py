@@ -229,9 +229,11 @@ def test_conflicts_are_computed_on_the_fly_after_timetable_changes(shared):
     assert booking_conflicts(booking) == []
 
     # Simulate a regeneration that places a weekly class into the booked slot.
-    source = Allocation.objects.exclude(
-        venue_id=venue_id, day=weekday_key(target), start_time=17
-    ).first()
+    source = (
+        Allocation.objects.filter(run__is_active=True)
+        .exclude(venue_id=venue_id, day=weekday_key(target), start_time=17)
+        .first()
+    )
     Allocation.objects.filter(pk=source.pk).update(
         venue_id=venue_id, day=weekday_key(target), start_time=17, end_time=18
     )

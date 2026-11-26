@@ -12,9 +12,9 @@ from courses.models import Course, SessionRequest
 from venues.models import Building, Facility, Venue
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture(scope="session")
 def seeded_module(django_db_setup, django_db_blocker):
-    """Seed the test DB once per module; the outer transaction undoes it all."""
+    """Seed the test DB once per session; function rollback isolates each test."""
     # MD5 hashing is test-only: 14 PBKDF2 password hashes dominate seed time.
     with django_db_blocker.unblock(), override_settings(
         PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"]
@@ -23,7 +23,7 @@ def seeded_module(django_db_setup, django_db_blocker):
             output = StringIO()
             call_command("seed_demo_data", stdout=output, verbosity=0)
             yield SimpleNamespace(seed_output=output.getvalue())
-            # Roll back the module-level seed so other test modules stay isolated.
+            # Roll back the session-level seed after the final test.
             transaction.set_rollback(True)
 
 
@@ -67,18 +67,18 @@ def officer_client(client, admin_user):
 
 @pytest.fixture
 def building(db):
-    return Building.objects.create(name="Main Block")
+    return Building.objects.create(name="Test Block")
 
 
 @pytest.fixture
 def facility(db):
-    return Facility.objects.create(name="Projector")
+    return Facility.objects.create(name="Test Projector")
 
 
 @pytest.fixture
 def venue(db, building, facility):
     venue = Venue.objects.create(
-        name="LT1",
+        name="Test LT1",
         building=building,
         capacity=300,
         venue_type="lecture_hall",
@@ -90,7 +90,7 @@ def venue(db, building, facility):
 @pytest.fixture
 def course(db, lecturer):
     course = Course.objects.create(
-        code="CSC101",
+        code="TEST101",
         title="Introduction to Computing",
         lecturer=lecturer,
         expected_students=120,
@@ -108,7 +108,7 @@ def course(db, lecturer):
 @pytest.fixture
 def other_course(db, other_lecturer):
     return Course.objects.create(
-        code="MTH101",
+        code="TEST201",
         title="Calculus",
         lecturer=other_lecturer,
         expected_students=80,

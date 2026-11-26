@@ -29,7 +29,7 @@ def test_venue_capacity_must_be_positive(building):
 @pytest.mark.django_db
 def test_course_expected_students_must_be_positive(lecturer):
     course = Course(
-        code="CSC999",
+        code="TEST999",
         title="Invalid",
         lecturer=lecturer,
         expected_students=0,
@@ -87,7 +87,7 @@ def test_admin_can_create_course_with_session(officer_client, lecturer, facility
     response = officer_client.post(
         reverse("courses:create"),
         {
-            "code": "CSC201",
+            "code": "TEST301",
             "title": "Data Structures",
             "lecturer": lecturer.pk,
             "expected_students": "120",
@@ -100,7 +100,7 @@ def test_admin_can_create_course_with_session(officer_client, lecturer, facility
     )
 
     assert response.status_code == 302
-    created = Course.objects.get(code="CSC201")
+    created = Course.objects.get(code="TEST301")
     assert created.session_request.duration_hours == 2
     assert created.session_request.sessions_per_week == 2
     assert created.session_request.preferred_days == "mon,wed"
@@ -166,7 +166,7 @@ def test_venue_deactivation_does_not_delete(officer_client, venue):
 def test_course_form_warns_but_does_not_block_without_a_fit(lecturer):
     form = CourseForm(
         data={
-            "code": "CSC301",
+            "code": "TEST401",
             "title": "Large Class",
             "lecturer": lecturer.pk,
             "expected_students": "900",
@@ -184,7 +184,7 @@ def test_course_form_warns_but_does_not_block_without_a_fit(lecturer):
 def test_course_form_has_no_warning_when_a_venue_fits(lecturer, venue, facility):
     form = CourseForm(
         data={
-            "code": "CSC302",
+            "code": "TEST402",
             "title": "Small Class",
             "lecturer": lecturer.pk,
             "expected_students": "200",

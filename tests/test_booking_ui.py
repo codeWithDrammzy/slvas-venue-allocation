@@ -183,7 +183,7 @@ def test_approval_revalidates_a_slot_taken_since_the_form_was_loaded(
     day = weekday_key(target)
     occupied = next(
         item
-        for item in Allocation.objects.filter(day=day)
+        for item in Allocation.objects.filter(run__is_active=True, day=day)
         .select_related("venue", "session_request__course")
         if item.end_time <= 18
     )
@@ -294,9 +294,11 @@ def test_conflict_badge_appears_on_grid_and_queue_after_timetable_change(
     )
     assert all(not item["conflicts"] for item in clean.context["blocks"])
 
-    source = Allocation.objects.exclude(
-        venue_id=venue.pk, day=weekday_key(target), start_time=17
-    ).first()
+    source = (
+        Allocation.objects.filter(run__is_active=True)
+        .exclude(venue_id=venue.pk, day=weekday_key(target), start_time=17)
+        .first()
+    )
     Allocation.objects.filter(pk=source.pk).update(
         venue_id=venue.pk, day=weekday_key(target), start_time=17, end_time=18
     )
