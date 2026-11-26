@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block title %}My bookings{% endblock %}
+{% block page_title %}My bookings{% endblock %}
+{% block page_subtitle %}<p class="mt-1 text-sm text-slate-600">Ad-hoc extra class requests and their decisions.</p>{% endblock %}
+{% block page_actions %}
+<a href="{% url 'bookings:new' %}" class="btn-primary">New request</a>
+{% endblock %}
+
+{% block content %}
+<section aria-labelledby="requests-heading" class="card overflow-hidden">
+  <h2 id="requests-heading" class="sr-only">Booking requests</h2>
+  {% if requests %}
+  <div class="overflow-x-auto">
+    <table class="w-full border-collapse">
+      <thead><tr>
+        <th scope="col" class="table-th">Course</th>
+        <th scope="col" class="table-th">Date / time</th>
+        <th scope="col" class="table-th">Students</th>
+        <th scope="col" class="table-th">Status</th>
+        <th scope="col" class="table-th">Reason</th>
+        <th scope="col" class="table-th">Venue / note</th>
+        <th scope="col" class="table-th">Action</th>
+      </tr></thead>
+      <tbody>
+        {% for item in requests %}
+        <tr class="border-t border-slate-200">
+          <td class="table-td"><span class="font-medium text-slate-900">{{ item.course.code }}</span><br>{{ item.course.title }}</td>
+          <td class="table-td">{{ item.date|date:"D d M Y" }}<br>{{ item.start_hour|stringformat:"02d" }}:00–{{ item.start_hour|add:item.duration_hours|stringformat:"02d" }}:00</td>
+          <td class="table-td">{{ item.expected_students }}</td>
+          <td class="table-td">
+            {% if item.status == 'approved' %}<span class="badge-active">Approved</span>
+            {% elif item.status == 'pending' %}<span class="badge-warning">Pending</span>
+            {% elif item.status == 'rejected' %}<span class="badge-inactive">Rejected</span>
+            {% else %}<span class="badge-inactive">Cancelled</span>{% endif %}
+          </td>
+          <td class="table-td">{{ item.reason }}</td>
+          <td class="table-td">
+            {% if item.venue %}{{ item.venue.name }}{% else %}—{% endif %}
+            {% if item.decision_note %}<br><span class="text-xs">{{ item.decision_note }}</span>{% endif %}
+          </td>
+          <td class="table-td">
+            {% if item.status == 'pending' %}
+            <form method="post" action="{% url 'bookings:cancel' item.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="btn-secondary">Cancel request</button>
+            </form>
+            {% else %}<span class="text-xs text-slate-600">—</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="p-12 text-center">
+    <h3 class="text-base font-semibold text-slate-900">No booking requests yet</h3>
+    <p class="mt-2 text-sm text-slate-600">Request an extra class and an officer will review it.</p>
+    <a href="{% url 'bookings:new' %}" class="btn-primary mt-6">New request</a>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

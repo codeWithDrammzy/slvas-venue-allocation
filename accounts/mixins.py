@@ -13,6 +13,17 @@ class AdminRequiredMixin(AccessMixin):
         return super().dispatch(request, *args, **kwargs)
 
 
+class LecturerRequiredMixin(AccessMixin):
+    """Lecturer-only screens; admins get HTTP 403 and anonymous users log in."""
+
+    def dispatch(self, request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return self.handle_no_permission()
+        if request.user.role != User.Role.LECTURER:
+            raise PermissionDenied("This page is for lecturers only.")
+        return super().dispatch(request, *args, **kwargs)
+
+
 class CourseReadAccessMixin(AccessMixin):
     """Read-only course access: admins see all, lecturers only their own."""
 

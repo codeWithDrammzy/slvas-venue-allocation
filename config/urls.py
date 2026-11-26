@@ -12,4 +12,5 @@ urlpatterns = [
     path('venues/', include('venues.urls')),
     path('courses/', include('courses.urls')),
     path('timetable/', include('allocation.urls')),
+    path('bookings/', include('allocation.booking_urls')),
 ]
