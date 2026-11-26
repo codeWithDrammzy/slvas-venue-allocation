@@ -1,0 +1,8 @@
+Preset,Allocated,Unallocated,Clashes,Seat utilisation %,Wasted seats,Preferred-day %,Same-building back-to-back %,Courses on different days %
+default,137,2,0,77.31,6635,91.67,94.67,36.23
+fit-heavy,137,2,0,77.35,6655,83.33,79.55,82.61
+proximity-heavy,137,2,0,71.6,10085,70.83,100.0,42.03
+day-pref-heavy,137,2,0,74.05,8605,93.75,97.62,43.48
+spread-heavy,137,2,0,75.18,7755,66.67,83.72,100.0
+equal,137,2,0,72.79,9095,89.58,91.8,84.06
+first_fit,137,2,0,68.32,11245,18.75,56.18,42.03
