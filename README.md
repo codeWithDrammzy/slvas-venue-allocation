@@ -68,7 +68,7 @@ definitions and reproduction commands are in `docs/evaluation.md`.
 
 - Django 5.2 + SQLite (Python 3.10+)
 - Django templates, Tailwind CSS (vendored play script for the demo), HTMX,
-  Chart.js, Inter woff2 — all local under `static/vendor/`
+  Chart.js, Public Sans woff2 — all local under `static/vendor/`
 - pytest + pytest-django
 - Pure allocation engine (`allocation/engine.py`) with no Django imports
 
@@ -161,7 +161,7 @@ LVAS/
   dashboard/    metrics, charts, read-only comparison
   seed/         seed_demo_data management command
   templates/    base/public/error layouts and all screens
-  static/       css, favicon, vendor assets (Tailwind, HTMX, Chart.js, Inter)
+  static/       css, favicon, vendor assets (Tailwind, HTMX, Chart.js, Public Sans)
   tests/        pytest suites and shared fixtures
   docs/         design docs, audit, evaluation and results
   scripts/      setup_demo.ps1
@@ -189,17 +189,22 @@ and multi-campus support are out of scope. See `docs/limitations.md`.
 
 ## Screenshots
 
-Capture these into `docs/screenshots/` (placeholders — not yet captured):
+Captured at 1440×850 from the offline demo and stored in `docs/screenshots/`.
+They show the Phase 6.5 refresh: self-hosted Public Sans, the deep-blue/`#F5F7FA`
+token set, and the restyled public, error and account screens.
 
 | Filename | Screen |
 |---|---|
 | `01-login.png` | Sign-in page |
 | `02-dashboard.png` | Admin dashboard: KPI cards and charts |
-| `03-timetable-grid.png` | Weekly grid with coloured blocks and “Why this venue?” dialog |
-| `04-hard-cases.png` | GST101 in Main Auditorium and CSC499 in the unallocated panel |
-| `05-clash-check.png` | Manual edit blocked with violations and alternatives |
+| `03-timetable-grid.png` | Weekly grid by venue with coloured blocks |
+| `04-allocation-detail.png` | Timetable block detail popover (“Why this venue?”) |
+| `05-clash-check.png` | Manual edit dialog with live clash feedback and alternatives |
 | `06-booking-queue.png` | Admin approval queue |
-| `07-approved-booking.png` | Approved extra class on the grid in its week |
-| `08-comparison.png` | Smart vs First-Fit comparison panel |
-| `09-public-timetable.png` | Public student timetable (By Course and By Venue) |
-| `10-weight-experiment.png` | Terminal output of `python manage.py weight_experiment` |
+| `09-public-timetable.png` | Public student timetable (by course / by venue) |
+| `11-manual-edit-dialog.png` | Manual allocation edit form |
+| `12-venues-list.png` | Venues list with search and filters |
+| `13-course-form.png` | Course form with labelled, accessible fields |
+
+The full token list and contrast ratios are in `docs/design/design_system.md`;
+the screen-by-screen accessibility record is in `docs/ui_audit.md`.

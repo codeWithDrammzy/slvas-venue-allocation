@@ -62,7 +62,7 @@ slvas/
   dashboard/         metrics, comparison, charts
   seed/              seed_demo_data management command
   templates/         base/public/error layouts and all screens
-  static/            css/slv.css, favicon.svg, vendor/ (Tailwind, HTMX, Chart.js, Inter)
+  static/            css/slv.css, favicon.svg, vendor/ (Tailwind, HTMX, Chart.js, Public Sans)
   tests/             pytest suites, shared fixtures, test URLconf
   docs/              ERD, flowchart, architecture, use cases, evaluation, audit
   docs/results/      committed comparison and weight-sensitivity results
