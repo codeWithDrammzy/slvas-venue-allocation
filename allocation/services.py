@@ -11,7 +11,9 @@ from courses.models import SessionRequest
 from venues.models import Venue
 
 from .engine import (
+    DAY_END,
     DAY_LABELS,
+    DAY_START,
     DAYS,
     AllocationResult,
     SessionData,
@@ -22,8 +24,16 @@ from .engine import (
     expand_session_request,
     first_fit_allocate,
     smart_allocate,
+    suggest_placements,
 )
-from .models import Algorithm, Allocation, TimetableRun, UnallocatedSession
+from .models import (
+    Algorithm,
+    Allocation,
+    BookingRequest,
+    BookingStatus,
+    TimetableRun,
+    UnallocatedSession,
+)
 
 
 class PlacementConflict(Exception):
@@ -268,3 +278,181 @@ def generate_timetable(algorithm: str = Algorithm.SMART, activate: bool = True) 
         ]
     )
     return run
+
+
+# ---------------------------------------------------------------------------
+# Ad-hoc bookings: convert DB rows to engine dataclasses and reuse the rules
+# ---------------------------------------------------------------------------
+
+
+def weekday_key(target_date) -> str:
+    """Map a Python weekday to the engine's day key (Mon-Fri only)."""
+    return DAYS[target_date.weekday()]
+
+
+def session_for_booking(booking: BookingRequest) -> SessionData:
+    """Engine input for an ad-hoc request, including lecturer-owned defaults."""
+    return SessionData(
+        course_code=booking.course.code,
+        lecturer_id=booking.lecturer_id,
+        expected_students=booking.expected_students,
+        required_type=booking.required_type,
+        required_facilities=tuple(
+            sorted(booking.required_facilities.values_list("name", flat=True))
+        ),
+        duration_hours=booking.duration_hours,
+        preferred_days=(),
+    )
+
+
+def booking_occupancy(target_date, exclude_pk: int | None = None) -> list[AllocationResult]:
+    """Weekly placements on that weekday plus approved bookings on that date."""
+    results = active_allocations()
+    day = weekday_key(target_date)
+    approved = (
+        BookingRequest.objects.filter(status=BookingStatus.APPROVED, date=target_date)
+        .exclude(pk=exclude_pk)
+        .exclude(venue_id=None)
+        .select_related("course", "venue")
+    )
+    for booking in approved:
+        session = session_for_booking(booking)
+        results.append(
+            AllocationResult(
+                session=session,
+                venue_id=booking.venue_id,
+                day=day,
+                start=booking.start_hour,
+                end=booking.start_hour + booking.duration_hours,
+                score=0.0,
+                explanation="Approved extra class",
+            )
+        )
+    return results
+
+
+def booking_violations(
+    target_date, start_hour: int, venue: Venue, session: SessionData,
+    exclude_pk: int | None = None,
+) -> list[str]:
+    """Every hard constraint violated by an extra class at this date/time."""
+    return check_placement(
+        venue_data(venue),
+        session,
+        weekday_key(target_date),
+        start_hour,
+        booking_occupancy(target_date, exclude_pk),
+    )
+
+
+def booking_suggestions(
+    target_date, start_hour: int, session: SessionData, limit: int = 5,
+    exclude_pk: int | None = None,
+) -> list:
+    """Top free, suitable venues ranked by the same score as the smart allocator."""
+    venues = [
+        venue_data(item)
+        for item in Venue.objects.filter(is_active=True).select_related("building")
+    ]
+    return suggest_placements(
+        venues,
+        session,
+        booking_occupancy(target_date, exclude_pk),
+        limit=limit,
+    )
+
+
+def alternative_times(
+    target_date, requested_start: int, session: SessionData, limit: int = 3
+) -> list[dict]:
+    """Nearest other start times on the same date with at least one free venue."""
+    venues = [
+        venue_data(item)
+        for item in Venue.objects.filter(is_active=True).select_related("building")
+    ]
+    occupancy = booking_occupancy(target_date)
+    day = weekday_key(target_date)
+    options = []
+    for start in range(DAY_START, DAY_END - session.duration_hours + 1):
+        if start == requested_start:
+            continue
+        free = sum(
+            1
+            for venue in venues
+            if not check_placement(venue, session, day, start, occupancy)
+        )
+        if free:
+            options.append(
+                {"start": start, "count": free, "distance": abs(start - requested_start)}
+            )
+    options.sort(key=lambda item: (item["distance"], item["start"]))
+    return options[:limit]
+
+
+def booking_conflicts(booking: BookingRequest) -> list[str]:
+    """Compute (never store) clashes with the current weekly timetable."""
+    if booking.status != BookingStatus.APPROVED or booking.venue_id is None:
+        return []
+    return check_placement(
+        venue_data(booking.venue),
+        session_for_booking(booking),
+        weekday_key(booking.date),
+        booking.start_hour,
+        active_allocations(),
+    )
+
+
+@transaction.atomic
+def approve_booking(
+    booking: BookingRequest, venue: Venue, admin_user, note: str = ""
+) -> BookingRequest:
+    """Re-validate at approval time inside a transaction; never trust the form."""
+    booking = BookingRequest.objects.select_for_update().select_related(
+        "course", "lecturer"
+    ).get(pk=booking.pk)
+    if booking.status != BookingStatus.PENDING:
+        raise ValueError("Only pending bookings can be approved.")
+    venue = Venue.objects.select_for_update().get(pk=venue.pk)
+    violations = booking_violations(
+        booking.date, booking.start_hour, venue, session_for_booking(booking)
+    )
+    if violations:
+        raise PlacementConflict(violations)
+    booking.status = BookingStatus.APPROVED
+    booking.venue = venue
+    booking.decided_by = admin_user
+    booking.decided_at = timezone.now()
+    booking.decision_note = note
+    booking.save()
+    return booking
+
+
+@transaction.atomic
+def reject_booking(booking: BookingRequest, admin_user, note: str) -> BookingRequest:
+    """A rejection must carry a plain-English note."""
+    if not note.strip():
+        raise ValueError("A rejection note is required.")
+    booking = BookingRequest.objects.select_for_update().get(pk=booking.pk)
+    if booking.status != BookingStatus.PENDING:
+        raise ValueError("Only pending bookings can be rejected.")
+    booking.status = BookingStatus.REJECTED
+    booking.decided_by = admin_user
+    booking.decided_at = timezone.now()
+    booking.decision_note = note.strip()
+    booking.save()
+    return booking
+
+
+@transaction.atomic
+def cancel_booking(booking: BookingRequest, lecturer) -> BookingRequest:
+    """Lecturers may cancel only their own pending requests."""
+    booking = BookingRequest.objects.select_for_update().get(pk=booking.pk)
+    if booking.lecturer_id != lecturer.pk:
+        raise ValueError("You can only cancel your own requests.")
+    if booking.status != BookingStatus.PENDING:
+        raise ValueError("Only pending requests can be cancelled.")
+    booking.status = BookingStatus.CANCELLED
+    booking.decided_at = timezone.now()
+    booking.decision_note = "Cancelled by lecturer."
+    booking.save()
+    return booking
