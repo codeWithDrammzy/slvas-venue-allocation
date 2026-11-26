@@ -326,8 +326,8 @@ def session_for_booking(booking: BookingRequest) -> SessionData:
 
 def booking_occupancy(target_date, exclude_pk: int | None = None) -> list[AllocationResult]:
     """Weekly placements on that weekday plus approved bookings on that date."""
-    results = active_allocations()
     day = weekday_key(target_date)
+    results = [item for item in active_allocations() if item.day == day]
     approved = (
         BookingRequest.objects.filter(status=BookingStatus.APPROVED, date=target_date)
         .exclude(pk=exclude_pk)
