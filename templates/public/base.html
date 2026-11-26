@@ -1,5 +1,5 @@
 {% load static %}<!DOCTYPE html>
-<html lang="en" class="h-full">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -26,47 +26,40 @@
       },
     };
   </script>
-  <style type="text/tailwindcss">
-  @layer components {
-    .form-label { @apply block text-sm font-medium text-slate-900; }
-    .form-input { @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20; }
-    .btn-primary { @apply inline-flex items-center justify-center rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-900 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:ring-offset-2; }
-    .btn-secondary { @apply inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-primary/30; }
-    .card { @apply rounded-xl border border-slate-200 bg-white shadow-sm; }
-  }
-  </style>
   {% block extra_head %}{% endblock %}
 </head>
-<body class="min-h-full bg-canvas font-sans text-slate-900 antialiased">
+<body>
   {% include "partials/icons.svg" %}
-  <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary">Skip to content</a>
+  <a href="#main-content" class="skip-link">Skip to content</a>
 
-  <header class="border-b border-white/10 bg-primary-dark no-print">
-    <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 lg:px-8">
-      <div class="flex items-center gap-3">
-        <span class="flex h-9 w-9 items-center justify-center rounded-lg border border-white/20 bg-white/10 text-sm font-semibold text-white">SL</span>
+  <header class="public-header no-print">
+    <div class="public-header-inner">
+      <div class="public-brand">
+        <span class="brand-mark" aria-hidden="true">SL</span>
         <div>
-          <p class="text-sm font-semibold text-white">Smart Lecture Venue Allocation System</p>
-          <p class="text-xs text-blue-200">Public student timetable</p>
+          <strong>SLVAS</strong>
+          <span>Public student timetable</span>
         </div>
       </div>
-      <a href="{% url 'login' %}" class="inline-flex items-center rounded-lg border border-white/25 bg-white/10 px-4 py-2 text-sm font-medium text-white hover:bg-white/20 focus:outline-none focus:ring-2 focus:ring-white/50">Staff sign in</a>
+      <a href="{% url 'login' %}" class="btn">Staff sign in</a>
     </div>
   </header>
 
-  <main id="main-content" class="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
+  <main id="main-content" class="public-main">
     {% block content %}{% endblock %}
   </main>
 
-  <footer class="border-t border-slate-200 bg-white px-4 py-6 text-center text-xs text-slate-600 no-print">
+  <footer class="public-footer no-print">
     Published from the active timetable. Times are weekly and repeat unless a date is shown.
   </footer>
+
   <script>
     document.addEventListener('submit', function (event) {
       const form = event.target;
       if (!(form instanceof HTMLFormElement)) return;
       const button = form.querySelector('button[type="submit"]');
       if (!button || button.disabled) return;
+      button.dataset.previousLabel = button.textContent.trim();
       button.classList.add('is-working');
       button.disabled = true;
       button.textContent = 'Working…';

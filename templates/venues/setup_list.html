@@ -3,38 +3,40 @@
 {% block title %}{{ heading }}{% endblock %}
 {% block page_title %}{{ heading }}{% endblock %}
 {% block page_subtitle %}
-<p class="mt-1 text-sm text-slate-600">Keep the venue catalogue up to date for accurate allocation.</p>
+<p>Keep the venue catalogue up to date for accurate allocation.</p>
 {% endblock %}
 {% block page_actions %}
-<a href="{% url 'venues:list' %}" class="btn-secondary">Back to venues</a>
+<a href="{% url 'venues:list' %}" class="btn btn-secondary">Back to venues</a>
 {% endblock %}
 
 {% block content %}
 <div class="grid gap-6 lg:grid-cols-2">
-  <section class="card p-6">
-    <h2 class="mb-5 text-lg font-semibold text-slate-900">Add {{ singular }}</h2>
+  <section class="card">
+    <h2 class="section-title mb-5">Add {{ singular }}</h2>
     <form method="post" novalidate>
       {% csrf_token %}
-      {% include "includes/form_fields.html" %}
-      <button type="submit" class="btn-primary">Add {{ singular }}</button>
+      <div class="form-stack mt-0">{% include "includes/form_fields.html" %}</div>
+      <div class="form-actions -mx-6 -mb-6 mt-6">
+        <button type="submit" class="btn btn-primary">Add {{ singular }}</button>
+      </div>
     </form>
   </section>
 
-  <section class="card overflow-hidden">
-    <h2 class="border-b border-slate-200 px-5 py-4 text-lg font-semibold text-slate-900">Existing {{ singular }}s</h2>
+  <section class="card p-0">
+    <h2 class="section-title border-b border-line px-5 py-4">Existing {{ singular }}s</h2>
     {% if items %}
     <ul class="divide-y divide-slate-200">
       {% for item in items %}
       <li class="flex items-center justify-between gap-4 px-5 py-3">
-        <span class="text-sm text-slate-900">{{ item.name }}</span>
-        <a href="{% url edit_url_name item.pk %}" class="text-sm font-medium text-primary hover:underline">Edit</a>
+        <span>{{ item.name }}</span>
+        <a href="{% url edit_url_name item.pk %}">Edit</a>
       </li>
       {% endfor %}
     </ul>
     {% else %}
-    <div class="p-8 text-center">
-      <p class="text-sm font-medium text-slate-900">No {{ singular }}s yet</p>
-      <p class="mt-1 text-sm text-slate-600">Use the form to add the first one.</p>
+    <div class="empty-state">
+      <p class="empty-state-title">No {{ singular }}s yet</p>
+      <p class="empty-state-text">Use the form to add the first one.</p>
     </div>
     {% endif %}
   </section>

@@ -342,6 +342,41 @@ button:disabled,
 .page-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .drawer-toggle { display: none; }
 
+.public-header {
+  background: var(--ink-900);
+  color: #FFFFFF;
+}
+
+.public-header-inner {
+  display: flex;
+  max-width: 1200px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-6);
+}
+
+.public-brand { display: flex; align-items: center; gap: var(--space-3); }
+.public-brand .brand-mark { background: var(--cobalt); }
+.public-brand strong { display: block; font-size: 14px; line-height: 20px; }
+.public-brand span:last-child { display: block; color: #A9B6D0; font-size: 12px; line-height: 16px; }
+
+.public-header .btn {
+  border-color: rgba(255, 255, 255, 0.35);
+  background: transparent;
+  color: #FFFFFF;
+}
+
+.public-header .btn:hover { background: rgba(255, 255, 255, 0.12); color: #FFFFFF; }
+
+.public-main { max-width: 1200px; margin: 0 auto; padding: var(--space-10) var(--space-6); }
+.public-footer { border-top: 1px solid var(--line); background: var(--card); padding: var(--space-5) var(--space-6); text-align: center; color: var(--muted); font-size: 12px; line-height: 16px; }
+.error-main { max-width: 720px; margin: 0 auto; padding: var(--space-12) var(--space-6); }
+.error-card { max-width: 720px; text-align: center; }
+.error-code { color: var(--muted); font-size: 48px; line-height: 48px; font-weight: 600; }
+
 .page-inner {
   max-width: 1200px;
   margin: 0 auto;
