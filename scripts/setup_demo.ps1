@@ -38,7 +38,10 @@ Write-Host 'Seeding demo data (idempotent)...'
 & $pythonExe manage.py seed_demo_data
 if ($LASTEXITCODE -ne 0) { throw 'seed_demo_data failed.' }
 
-$adminExists = (& $pythonExe manage.py shell -c "from accounts.models import User; print(User.objects.filter(role='admin').exists())").Trim()
+$adminOutput = & $pythonExe manage.py shell -c "from accounts.models import User; print(User.objects.filter(role='admin').exists())"
+if ($LASTEXITCODE -ne 0) { throw 'Admin existence check failed.' }
+# Django's shell banner is also printed to stdout; the flag is the last line.
+$adminExists = ($adminOutput | Select-Object -Last 1).Trim()
 if ($adminExists -ne 'True') {
     Write-Host 'Creating demo admin...'
     & $pythonExe manage.py shell -c "from accounts.models import User; User.objects.create_superuser('admin', 'admin@example.edu', 'Admin123!')"
