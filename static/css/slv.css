@@ -5,6 +5,12 @@
   outline-offset: 2px;
 }
 
+button.is-working,
+input[type='submit'].is-working {
+  opacity: 0.7;
+  cursor: wait;
+}
+
 @media print {
   @page {
     size: A4 landscape;

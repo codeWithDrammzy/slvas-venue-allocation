@@ -6,10 +6,12 @@
 <p class="mt-1 text-sm text-slate-600">Weekly teaching schedule for the active generated run.</p>
 {% endblock %}
 {% block page_actions %}
+{% if run %}
 <div class="flex flex-wrap gap-2">
   <a href="{% url 'timetable:export' %}" class="btn-secondary">Export CSV</a>
   {% include "timetable/generate_controls.html" %}
 </div>
+{% endif %}
 {% endblock %}
 
 {% block content %}

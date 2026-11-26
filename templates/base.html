@@ -159,7 +159,7 @@
             <div class="border-b border-slate-200 px-3 py-2">
               <p class="truncate text-sm font-medium text-slate-900">{{ user.username }}</p>
               <p class="truncate text-xs text-slate-600">{{ user.email }}</p>
-              <p class="mt-1 text-xs font-medium text-accent">{{ user.get_role_display }}</p>
+              <p class="mt-1 text-xs font-medium text-teal-700">{{ user.get_role_display }}</p>
             </div>
             <a href="{% url 'password_change' %}" class="block rounded-md px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-primary/30">Change password</a>
             <form method="post" action="{% url 'logout' %}" class="pt-2">
@@ -213,6 +213,21 @@
     document.addEventListener('click', function (event) {
       const dismiss = event.target.closest('[data-dismiss-message]');
       if (dismiss) dismiss.closest('[data-message]').remove();
+    });
+
+    // Give every ordinary form submit a visible loading state. HTMX-managed
+    // forms keep their own indicators so this does not disable them mid-swap.
+    document.addEventListener('submit', function (event) {
+      const form = event.target;
+      if (!(form instanceof HTMLFormElement) || form.hasAttribute('onsubmit')) return;
+      if ([...form.attributes].some((attr) => attr.name.startsWith('hx-'))) return;
+      const button = form.querySelector('button[type="submit"], input[type="submit"]');
+      if (!button || button.disabled) return;
+      button.dataset.previousLabel = button.value || button.textContent.trim();
+      button.classList.add('is-working');
+      button.disabled = true;
+      if (button.tagName === 'INPUT') button.value = 'Working…';
+      else button.textContent = 'Working…';
     });
   </script>
   {% block extra_scripts %}{% endblock %}

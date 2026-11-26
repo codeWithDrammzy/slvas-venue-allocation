@@ -31,7 +31,7 @@
       <h3 class="text-sm font-medium text-slate-600">{{ kpi.label }}</h3>
       <p class="mt-3 text-3xl font-semibold
         {% if kpi.tone == 'danger' %}text-danger
-        {% elif kpi.tone == 'success' %}text-success
+        {% elif kpi.tone == 'success' %}text-green-700
         {% elif kpi.tone == 'warning' %}text-warning
         {% else %}text-slate-900{% endif %}">{{ kpi.value }}</p>
       <p class="mt-3 text-xs leading-relaxed text-slate-600">{{ kpi.hint }}</p>

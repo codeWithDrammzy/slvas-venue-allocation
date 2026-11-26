@@ -23,7 +23,7 @@
             <th class="table-td text-left font-medium text-slate-900" scope="row">{{ row.label }}</th>
             <td class="table-td font-semibold text-slate-900">{{ row.smart }}</td>
             <td class="table-td">{{ row.first_fit }}</td>
-            <td class="table-td font-medium {% if row.smart_better %}text-success{% else %}text-danger{% endif %}">{{ row.delta }}</td>
+            <td class="table-td font-medium {% if row.smart_better %}text-green-700{% else %}text-danger{% endif %}">{{ row.delta }}</td>
             <td class="table-td">{{ row.note }}</td>
           </tr>
           {% endfor %}

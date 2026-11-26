@@ -52,6 +52,17 @@
   <footer class="border-t border-slate-200 bg-white px-4 py-6 text-center text-xs text-slate-600 no-print">
     Published from the active timetable. Times are weekly and repeat unless a date is shown.
   </footer>
+  <script>
+    document.addEventListener('submit', function (event) {
+      const form = event.target;
+      if (!(form instanceof HTMLFormElement)) return;
+      const button = form.querySelector('button[type="submit"]');
+      if (!button || button.disabled) return;
+      button.classList.add('is-working');
+      button.disabled = true;
+      button.textContent = 'Working…';
+    });
+  </script>
   {% block extra_scripts %}{% endblock %}
 </body>
 </html>
