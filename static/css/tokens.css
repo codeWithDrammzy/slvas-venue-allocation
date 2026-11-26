@@ -1,0 +1,49 @@
+/* Phase 6.5 palette, spacing, radius and motion tokens. */
+:root {
+  --ink-900: #0E1A33;
+  --ink-700: #1B2B4D;
+  --muted: #55627A;
+  --cobalt: #2B4FD8;
+  --cobalt-hover: #2342B8;
+  --cobalt-soft: #EAEFFD;
+  --page: #F4F6FA;
+  --card: #FFFFFF;
+  --line: #E2E7EF;
+  --text: #0F1A2E;
+  --success: #17784A;
+  --success-soft: #E7F4EC;
+  --warning: #A15C07;
+  --warning-soft: #FDF3E3;
+  --danger: #B42318;
+  --danger-soft: #FCECEA;
+  --teal: #0E8A8A;
+  --neutral-soft: #F1F3F7;
+
+  --radius-card: 12px;
+  --radius-dialog: 12px;
+  --radius-control: 8px;
+  --radius-block: 6px;
+  --radius-badge: 999px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  --sidebar-width: 248px;
+  --hour-height: 56px;
+
+  --shadow-popover: 0 12px 32px rgba(14, 26, 51, 0.16);
+  --shadow-dialog: 0 24px 64px rgba(14, 26, 51, 0.24);
+  --shadow-toast: 0 8px 24px rgba(14, 26, 51, 0.16);
+
+  --motion-fast: 120ms;
+  --motion-dialog: 150ms;
+
+  --font-sans: 'Public Sans', ui-sans-serif, system-ui, sans-serif;
+}

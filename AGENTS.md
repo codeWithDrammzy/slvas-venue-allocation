@@ -124,7 +124,7 @@ Add DB-level protection where practical (unique/index on venue+day+start) in add
 ## 6. UI/UX Design System (professional, clean, minimal)
 
 - **Feel:** calm, institutional, data-first. Lots of whitespace, no clutter, no gradients or emojis.
-- **Colours:** primary deep blue `#1E3A8A`, primary dark `#172E6B`, accent teal `#0D9488`, success `#16A34A`, warning `#D97706`, danger `#DC2626`, canvas `#F5F7FA`, cards white with `border-slate-200`, text `slate-900` / `slate-600`. Phase 6.5 token refinements are recorded in `docs/design/design_system.md`.
+- **Colours:** cobalt `#2B4FD8` (hover `#2342B8`, soft `#EAEFFD`), ink `#0E1A33` / `#1B2B4D`, muted `#55627A`, page `#F4F6FA`, card `#FFFFFF`, line `#E2E7EF`, text `#0F1A2E`, success `#17784A`, warning `#A15C07`, danger `#B42318`; teal `#0E8A8A` is chart fills only. Full ratios and rules are in `docs/design/design_system.md`.
 - **Type:** Public Sans (self-hosted woff2). Page title 24px semibold, section 18px, body 14-16px.
 - **Layout:** left sidebar (Dashboard, Timetable, Venues, Courses, Bookings, Settings) + top bar with user menu. Content in a max-width container with cards.
 - **Components:** consistent buttons (primary/secondary/danger), tables with sticky headers + search + filters, status badges, modal forms, toast messages.

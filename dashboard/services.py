@@ -28,11 +28,11 @@ FIT_BANDS = (
 )
 
 VENUE_COLOURS = (
-    "#1E3A8A",
-    "#0D9488",
-    "#16A34A",
-    "#D97706",
-    "#DC2626",
+    "#2B4FD8",
+    "#0E8A8A",
+    "#17784A",
+    "#A15C07",
+    "#B42318",
 )
 
 
@@ -293,7 +293,7 @@ def comparison_data() -> tuple[dict[str, dict], list[dict], dict]:
             metrics[Algorithm.SMART]["wasted_seats"],
             metrics[Algorithm.FIRST_FIT]["wasted_seats"],
         ],
-        "colours": ["#1E3A8A", "#D97706"],
+        "colours": ["#2B4FD8", "#A15C07"],
     }
     return metrics, rows, chart
 

@@ -39,16 +39,16 @@ VIEW_CHOICES = (
     ("course", "By Course"),
 )
 
-# Pale backgrounds with dark text: contrast-safe and consistent with Section 6.
+# Pale backgrounds with dark text; every pair is at least 4.5:1.
 COURSE_PALETTE = (
-    ("bg-[#DBEAFE]", "text-[#1E3A8A]"),
-    ("bg-[#CCFBF1]", "text-[#134E4A]"),
-    ("bg-[#FEF3C7]", "text-[#78350F]"),
-    ("bg-[#EDE9FE]", "text-[#4C1D95]"),
-    ("bg-[#FFE4E6]", "text-[#881337]"),
-    ("bg-[#D1FAE5]", "text-[#064E3B]"),
-    ("bg-[#E0F2FE]", "text-[#0C4A6E]"),
-    ("bg-[#F1F5F9]", "text-[#0F172A]"),
+    ("bg-[#EAEFFD]", "text-[#1B2B4D]"),
+    ("bg-[#E7F4EC]", "text-[#17784A]"),
+    ("bg-[#FDF3E3]", "text-[#A15C07]"),
+    ("bg-[#EAEFFD]", "text-[#2342B8]"),
+    ("bg-[#FCECEA]", "text-[#B42318]"),
+    ("bg-[#F1F3F7]", "text-[#0E1A33]"),
+    ("bg-[#E7F4EC]", "text-[#0F1A2E]"),
+    ("bg-[#FDF3E3]", "text-[#0F1A2E]"),
 )
 
 CSV_HEADER = [

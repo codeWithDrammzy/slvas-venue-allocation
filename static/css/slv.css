@@ -1,7 +1,7 @@
 /* Small enhancements that Tailwind's play CDN does not provide. */
 
 :focus-visible {
-  outline: 3px solid #0d9488;
+  outline: 3px solid #2B4FD8;
   outline-offset: 2px;
 }
 
