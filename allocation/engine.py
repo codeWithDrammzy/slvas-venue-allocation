@@ -353,8 +353,30 @@ def passes_hard_constraints(
     start: int,
     allocations: Sequence[AllocationResult],
 ) -> bool:
-    """All seven hard constraints must pass for a (venue, day, start) candidate."""
-    return not check_placement(venue, session, day, start, allocations)
+    """Fast boolean gate used by the allocator for every candidate slot.
+
+    It short-circuits on the cheap venue/time checks, unlike ``check_placement``
+    which must report *all* violations for the UI. Both call the same named hard
+    constraint functions, so their rulings are identical.
+    """
+    return (
+        venue_is_active(venue)
+        and venue_has_capacity(venue, session)
+        and venue_type_matches(venue, session)
+        and venue_has_required_facilities(venue, session)
+        and day in DAYS
+        and start >= DAY_START
+        and start + session.duration_hours <= DAY_END
+        and venue_is_free_for_duration(
+            venue, day, start, session.duration_hours, allocations
+        )
+        and lecturer_is_free_for_duration(
+            session.lecturer_id, day, start, session.duration_hours, allocations
+        )
+        and course_has_no_overlapping_session(
+            session.course_code, day, start, session.duration_hours, allocations
+        )
+    )
 
 
 # ---------------------------------------------------------------------------
