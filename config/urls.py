@@ -9,6 +9,8 @@ urlpatterns = [
     path('login/', auth_views.LoginView.as_view(template_name='registration/login.html'), name='login'),
     path('logout/', auth_views.LogoutView.as_view(), name='logout'),
     path('', dashboard_views.home, name='dashboard'),
+    path('dashboard/compare/', dashboard_views.compare_algorithms, name='comparison'),
+    path('dashboard/comparison.csv', dashboard_views.comparison_csv, name='comparison_csv'),
     path('venues/', include('venues.urls')),
     path('courses/', include('courses.urls')),
     path('timetable/', include('allocation.urls')),

@@ -11,9 +11,10 @@ from allocation.engine import (
     compute_metrics,
     find_clashes,
 )
-from allocation.models import BookingRequest, BookingStatus, TimetableRun
+from allocation.models import Algorithm, BookingRequest, BookingStatus, TimetableRun
 from allocation.services import (
     active_allocations,
+    compare_algorithms,
     unallocated_results_for_run,
     venue_data,
 )
@@ -166,3 +167,133 @@ def lecturer_summary(user) -> dict | None:
 
 def pending_booking_count() -> int:
     return BookingRequest.objects.filter(status=BookingStatus.PENDING).count()
+
+
+COMPARISON_METRICS = (
+    ("allocated_count", "Allocated sessions", True),
+    ("unallocated_count", "Unallocated sessions", False),
+    ("clash_count", "Clashes", False),
+    ("seat_utilisation", "Seat utilisation", True),
+    ("wasted_seats", "Wasted seats", False),
+    ("room_hour_utilisation", "Room-hour utilisation", True),
+    ("runtime_ms", "Runtime", False),
+)
+PERCENT_KEYS = {"seat_utilisation", "room_hour_utilisation"}
+
+
+def _format_value(key, value) -> str:
+    if key in PERCENT_KEYS:
+        return f"{value:.2f}%"
+    if key == "runtime_ms":
+        return f"{value:.2f} ms"
+    return f"{int(value):,}"
+
+
+def _format_delta(key, delta) -> str:
+    sign = "+" if delta > 0 else ""
+    if key in PERCENT_KEYS:
+        return f"{sign}{delta:.2f} pp"
+    if key == "runtime_ms":
+        return f"{sign}{delta:.2f} ms"
+    return f"{sign}{int(delta):,}"
+
+
+def _format_magnitude(key, delta) -> str:
+    delta = abs(delta)
+    if key in PERCENT_KEYS:
+        return f"{delta:.2f} percentage points"
+    if key == "runtime_ms":
+        return f"{delta:.2f} ms"
+    return f"{int(delta):,}"
+
+
+def _comparison_note(key, label, smart, baseline, delta, higher_is_better) -> str:
+    tolerance = 0.005 if key in PERCENT_KEYS or key == "runtime_ms" else 0
+    if abs(delta) <= tolerance:
+        return f"Both algorithms report the same {label.lower()}."
+
+    smart_better = (delta > 0) == higher_is_better
+    magnitude = _format_magnitude(key, delta)
+
+    if key == "allocated_count":
+        return (
+            f"Smart allocates {magnitude} more sessions than First-Fit."
+            if smart_better
+            else f"Smart allocates {magnitude} fewer sessions than First-Fit; "
+            "First-Fit is better on this metric."
+        )
+    if key == "unallocated_count":
+        return (
+            f"Smart leaves {magnitude} fewer sessions unallocated than First-Fit."
+            if smart_better
+            else f"Smart leaves {magnitude} more sessions unallocated than First-Fit; "
+            "First-Fit is better on this metric."
+        )
+    if key == "clash_count":
+        return (
+            f"Smart reports {magnitude} fewer clashes than First-Fit."
+            if smart_better
+            else f"Smart reports {magnitude} more clashes than First-Fit; "
+            "First-Fit is better on this metric."
+        )
+    if key == "wasted_seats":
+        return (
+            f"Smart wastes {magnitude} fewer seats than First-Fit."
+            if smart_better
+            else f"Smart wastes {magnitude} more seats than First-Fit; "
+            "First-Fit is better on this metric."
+        )
+    if key == "runtime_ms":
+        return (
+            f"Smart runs {magnitude} faster than First-Fit."
+            if smart_better
+            else f"Smart runs {magnitude} slower than First-Fit; "
+            "First-Fit is better on this metric."
+        )
+
+    direction = "higher" if smart_better else "lower"
+    note = f"Smart achieves {magnitude} {direction} {label.lower()} than First-Fit."
+    if not smart_better:
+        note += " First-Fit is better on this metric."
+    return note
+
+
+def comparison_rows(metrics: dict[str, dict]) -> list[dict]:
+    """Side-by-side rows with a computed delta and an honest plain-English note."""
+    smart = metrics[Algorithm.SMART]
+    baseline = metrics[Algorithm.FIRST_FIT]
+    rows = []
+    for key, label, higher_is_better in COMPARISON_METRICS:
+        smart_value = smart[key]
+        baseline_value = baseline[key]
+        delta = smart_value - baseline_value
+        rows.append(
+            {
+                "key": key,
+                "label": label,
+                "smart": _format_value(key, smart_value),
+                "first_fit": _format_value(key, baseline_value),
+                "delta": _format_delta(key, delta),
+                "note": _comparison_note(
+                    key, label, smart_value, baseline_value, delta, higher_is_better
+                ),
+                "smart_better": (delta > 0) == higher_is_better if delta else True,
+            }
+        )
+    return rows
+
+
+def comparison_data() -> tuple[dict[str, dict], list[dict], dict]:
+    """Metrics, table rows and chart data for the comparison panel."""
+    metrics = compare_algorithms()
+    rows = comparison_rows(metrics)
+    chart = {
+        "labels": ["Smart", "First-Fit"],
+        "values": [
+            metrics[Algorithm.SMART]["wasted_seats"],
+            metrics[Algorithm.FIRST_FIT]["wasted_seats"],
+        ],
+        "colours": ["#1E3A8A", "#D97706"],
+    }
+    return metrics, rows, chart
+

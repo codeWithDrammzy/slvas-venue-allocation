@@ -1,4 +1,9 @@
+import csv
+from datetime import date
+
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.http import HttpResponse
 from django.shortcuts import render
 
 from accounts.models import User
@@ -137,3 +142,53 @@ def home(request):
             "pending_booking_count": dashboard_services.pending_booking_count(),
         },
     )
+
+
+def _admin_only(user):
+    if user.role != User.Role.ADMIN:
+        raise PermissionDenied("Only admins can compare allocation algorithms.")
+
+
+@login_required
+def compare_algorithms(request):
+    """HTMX partial: run both algorithms in memory and show the comparison."""
+    _admin_only(request.user)
+    _metrics, rows, chart = dashboard_services.comparison_data()
+    return render(
+        request,
+        "dashboard/_comparison_result.html",
+        {"comparison_rows": rows, "waste_chart": chart},
+    )
+
+
+def _csv_cell(value):
+    """Neutralise spreadsheet formula injection."""
+    text = "" if value is None else str(value)
+    if text.startswith(("=", "+", "-", "@")):
+        return "'" + text
+    return text
+
+
+@login_required
+def comparison_csv(request):
+    """Download the same computed comparison as CSV (admin only)."""
+    _admin_only(request.user)
+    _metrics, rows, _chart = dashboard_services.comparison_data()
+
+    response = HttpResponse(content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = (
+        f'attachment; filename="algorithm-comparison-{date.today().isoformat()}.csv"'
+    )
+    writer = csv.writer(response, lineterminator="\n")
+    writer.writerow(["Metric", "Smart", "First-Fit", "Delta", "Note"])
+    for row in rows:
+        writer.writerow(
+            [
+                _csv_cell(row["label"]),
+                _csv_cell(row["smart"]),
+                _csv_cell(row["first_fit"]),
+                _csv_cell(row["delta"]),
+                _csv_cell(row["note"]),
+            ]
+        )
+    return response

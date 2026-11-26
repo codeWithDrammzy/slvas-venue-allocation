@@ -112,6 +112,35 @@
   </div>
 </section>
 
+<section class="mt-8" aria-labelledby="comparison-heading">
+  <div class="card flex flex-wrap items-center justify-between gap-4 p-5">
+    <div>
+      <h2 id="comparison-heading" class="text-base font-semibold text-slate-900">Compare algorithms</h2>
+      <p class="mt-1 text-sm text-slate-600">
+        Re-run Smart and First-Fit in memory on the current venues and requests. The active timetable is untouched.
+      </p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <button type="button" class="btn-primary"
+              hx-get="{% url 'comparison' %}"
+              hx-target="#comparison-result"
+              hx-swap="innerHTML">
+        <span class="btn-label">Run comparison</span>
+        <span class="htmx-indicator items-center gap-2" role="status">
+          <span class="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true"></span>
+          Comparing&hellip;
+        </span>
+      </button>
+      <a href="{% url 'comparison_csv' %}" class="btn-secondary">Download comparison CSV</a>
+    </div>
+  </div>
+  <div id="comparison-result" aria-live="polite">
+    <p class="mt-4 rounded-lg border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-600">
+      No comparison run yet. Choose <strong>Run comparison</strong> to measure both algorithms.
+    </p>
+  </div>
+</section>
+
 {{ chart_data|json_script:"dashboard-chart-data" }}
 {% endif %}
 {% endblock %}

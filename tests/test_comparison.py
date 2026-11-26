@@ -4,6 +4,7 @@ import pytest
 
 from allocation.models import Algorithm, Allocation, TimetableRun
 from allocation.services import compare_algorithms
+from dashboard import services as dashboard_services
 
 
 @pytest.fixture
@@ -51,4 +52,28 @@ def test_smart_seat_utilisation_is_at_least_first_fit_on_seeded_data(shared):
     assert (
         result[Algorithm.SMART]["seat_utilisation"]
         >= result[Algorithm.FIRST_FIT]["seat_utilisation"]
+    )
+
+
+def test_comparison_notes_are_honest_when_smart_is_worse():
+    baseline = {
+        "allocated_count": 100,
+        "unallocated_count": 2,
+        "clash_count": 0,
+        "seat_utilisation": 70.0,
+        "wasted_seats": 1000,
+        "room_hour_utilisation": 40.0,
+        "runtime_ms": 50.0,
+    }
+    smart = {**baseline, "wasted_seats": 1500, "runtime_ms": 80.0}
+    rows = dashboard_services.comparison_rows(
+        {Algorithm.SMART: smart, Algorithm.FIRST_FIT: baseline}
+    )
+    by_key = {row["key"]: row for row in rows}
+
+    assert "more seats than First-Fit" in by_key["wasted_seats"]["note"]
+    assert "First-Fit is better on this metric" in by_key["wasted_seats"]["note"]
+    assert "slower than First-Fit" in by_key["runtime_ms"]["note"]
+    assert by_key["clash_count"]["note"] == (
+        "Both algorithms report the same clashes."
     )

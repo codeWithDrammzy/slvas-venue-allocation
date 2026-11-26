@@ -1,0 +1,90 @@
+<div class="mt-6 space-y-6">
+  <div class="card overflow-hidden">
+    <div class="border-b border-slate-200 px-5 py-4">
+      <h3 class="text-base font-semibold text-slate-900">Smart vs First-Fit</h3>
+      <p class="mt-1 text-sm text-slate-600">
+        Both algorithms ran in memory on the current data. No timetable or run was changed.
+      </p>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full min-w-3xl">
+        <thead>
+          <tr>
+            <th class="table-th" scope="col">Metric</th>
+            <th class="table-th" scope="col">Smart</th>
+            <th class="table-th" scope="col">First-Fit</th>
+            <th class="table-th" scope="col">Delta</th>
+            <th class="table-th" scope="col">What it means</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in comparison_rows %}
+          <tr class="border-t border-slate-100">
+            <th class="table-td text-left font-medium text-slate-900" scope="row">{{ row.label }}</th>
+            <td class="table-td font-semibold text-slate-900">{{ row.smart }}</td>
+            <td class="table-td">{{ row.first_fit }}</td>
+            <td class="table-td font-medium {% if row.smart_better %}text-success{% else %}text-danger{% endif %}">{{ row.delta }}</td>
+            <td class="table-td">{{ row.note }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card p-5">
+    <h3 class="text-base font-semibold text-slate-900">Wasted seats: Smart vs First-Fit</h3>
+    <p class="mt-1 text-sm text-slate-600">Lower is better.</p>
+    <div class="mt-4 h-64">
+      <canvas id="waste-chart" role="img" aria-label="Bar chart comparing wasted seats: Smart {{ waste_chart.values.0 }} and First-Fit {{ waste_chart.values.1 }}."></canvas>
+    </div>
+    <table class="sr-only">
+      <caption>Wasted seats by algorithm</caption>
+      <thead><tr><th scope="col">Algorithm</th><th scope="col">Wasted seats</th></tr></thead>
+      <tbody>
+        <tr><td>Smart</td><td>{{ waste_chart.values.0 }}</td></tr>
+        <tr><td>First-Fit</td><td>{{ waste_chart.values.1 }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{{ waste_chart|json_script:"waste-chart-data" }}
+<script>
+(function () {
+  const element = document.getElementById('waste-chart-data');
+  const canvas = document.getElementById('waste-chart');
+  if (!element || !canvas || typeof Chart === 'undefined') return;
+  const data = JSON.parse(element.textContent);
+
+  if (window.slvWasteChart) window.slvWasteChart.destroy();
+  window.slvWasteChart = new Chart(canvas, {
+    type: 'bar',
+    data: {
+      labels: data.labels,
+      datasets: [{
+        label: 'Wasted seats',
+        data: data.values,
+        backgroundColor: data.colours,
+        borderColor: data.colours,
+        borderWidth: 1
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        x: {title: {display: true, text: 'Algorithm'}, grid: {display: false}},
+        y: {beginAtZero: true, title: {display: true, text: 'Wasted seats'}, grid: {color: '#E2E8F0'}}
+      },
+      plugins: {
+        title: {display: true, text: 'Wasted seats: Smart vs First-Fit'},
+        legend: {display: false},
+        tooltip: {callbacks: {label: function (context) {
+          return context.parsed.y.toLocaleString() + ' wasted seats';
+        }}}
+      }
+    }
+  });
+})();
+</script>
