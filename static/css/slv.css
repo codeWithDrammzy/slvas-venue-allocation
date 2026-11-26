@@ -1,0 +1,47 @@
+/* Small enhancements that Tailwind's play CDN does not provide. */
+
+:focus-visible {
+  outline: 3px solid #0d9488;
+  outline-offset: 2px;
+}
+
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  aside,
+  nav,
+  button,
+  select,
+  input,
+  details,
+  .no-print,
+  #global-indicator,
+  .htmx-indicator {
+    display: none !important;
+  }
+
+  .print-full {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+
+  .print-full .card,
+  .print-full [class*='overflow-x-auto'] {
+    overflow: visible !important;
+    box-shadow: none !important;
+  }
+
+  .print-full .min-w-\[980px\] {
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+}
