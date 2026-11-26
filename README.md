@@ -4,7 +4,8 @@
 
 SLVAS allocates lecture venues automatically using explicit rules, detects clashes,
 explains every decision, and reports how well space is used. This repository is being
-built phase by phase according to `AGENTS.md`; **Phase 4 (timetable UI) is complete**.
+built phase by phase according to `AGENTS.md`; **Phase 5 (manual override + booking
+requests) is complete**.
 
 ## Stack
 
@@ -144,6 +145,54 @@ run exists, admins see a **Generate Timetable** call to action and lecturers see
   only their own. Cells beginning with `=`, `+`, `-` or `@` are prefixed with `'` to
   block spreadsheet formula injection.
 
+## Manual edits and booking requests (Phase 5)
+
+### Manual edits (admin only)
+
+Open a timetable block and choose **Edit** in the detail dialog. The form shows the
+venue, day and start; duration stays fixed by the session. Every change triggers an
+HTMX check against `check_placement()` in `allocation/engine.py`:
+
+- a green **No conflicts** message when the move is valid, or
+- a red list of every violated hard constraint in plain English, plus up to five
+  scored alternatives from `suggest_placements()` that fill the form when clicked.
+
+**Save** stays disabled while any violation is shown. The server re-runs the same
+engine check inside `transaction.atomic` before saving, so a stale live check cannot
+write a clash. A saved move sets `is_manual`, `edited_by` and `edited_at`, rewrites the
+explanation as `Manually assigned by <admin>: <venue>, <Day> HH:00-HH:00`, and
+recomputes and stores all run metrics (the clash count comes from `find_clashes()`).
+Edited blocks and the detail dialog show a **Manual** badge. The **Generate
+Timetable** confirmation now states how many manual edits the new run will discard.
+
+The validation and suggestion helpers are pure Python and share the same hard and
+soft rules as `smart_allocate()`, so the engine, the live check and the server-side
+save cannot disagree.
+
+### Booking requests
+
+Lecturers use the **Bookings** sidebar link for **My requests** and **New request**.
+Course values (students, venue type, facilities) are defaults and may be changed.
+Requests are accepted only for the lecturer's own course, on a Mon–Fri date from
+today onward, ending by 18:00. The form previews suitable free venues live via
+HTMX; if none is free, it offers the nearest times with space. Lecturers can cancel
+only their own **pending** requests.
+
+Admins use **Bookings → approval queue** (pending first, with status filter and
+lecturer/course search). The queue badge in the sidebar shows the pending count.
+**Approve** chooses one of the current suggestions (top score by default) and
+re-validates inside a transaction; **Reject** requires a note. Approval availability
+combines the active weekly timetable on that weekday and already-approved bookings
+on that exact date.
+
+The timetable now has a week selector (**Previous week**, **This week**, **Next
+week**). Regular sessions repeat every week; approved bookings appear as
+dashed-border **Extra class** blocks only in their week, in *By Venue*, *By
+Lecturer* and *By Course*, and in the detail popover. If a later generation or
+manual edit makes an approved future booking clash with the weekly timetable, a
+red **Conflicts with timetable** badge is computed on the fly (never stored) in
+both the queue and the grid.
+
 ## Tests
 
 ```powershell
@@ -153,9 +202,11 @@ run exists, admins see a **Generate Timetable** call to action and lecturers see
 `pytest.ini` points pytest-django at `config.settings`. The suite covers the Phase 0
 login/redirect checks, Phase 1 model validation/CRUD/permissions, Phase 2 seed
 idempotency/reset/calibration, Phase 3 engine tests (no database) plus seeded-data
-integration tests for both algorithms, and Phase 4 timetable pages, role filtering,
-generation, CSV export and empty states. Seeded data and generated runs are shared
-per module to keep the full suite under 60 seconds.
+integration tests for both algorithms, Phase 4 timetable pages, role filtering,
+generation, CSV export and empty states, and Phase 5 engine helpers, manual-edit
+revalidation/audit/metrics, booking availability, approvals, cancellations, role
+enforcement and grid integration. Seeded data and generated runs are shared per
+module to keep the full suite under 60 seconds.
 
 ## Current state
 
@@ -173,8 +224,14 @@ per module to keep the full suite under 60 seconds.
   `generate_timetable` service/command and the **Generate Timetable** UI action
 - Weekly timetable with stable per-course colours, accessible detail dialog,
   unallocated panel and CSV export (admins see all; lecturers only their own)
-- Enabled sidebar links: Dashboard, Timetable, Venues, Courses. Bookings and Settings
-  remain disabled until their phases
+- Admin-only manual override with live clash check, ranked alternatives, atomic
+  server revalidation, audit fields, recomputed metrics and a real manual-edit count
+- Lecturer booking requests with live free-venue preview and cancellation; admin
+  approval queue with revalidated approve and noted reject
+- Week selector and approved extra-class blocks in all three timetable views, with
+  on-the-fly conflict badges
+- Enabled sidebar links: Dashboard, Timetable, Venues, Courses, Bookings. Settings
+  remains disabled until a later phase
 
 ## Layout
 
@@ -183,9 +240,9 @@ config/       settings, urls
 accounts/     custom user + role
 venues/       Building, Venue, Facility models, forms and screens
 courses/      Course, SessionRequest models, forms and screens
-allocation/   engine.py (pure Python), services.py, run/allocation models, views, urls, command
+allocation/   engine.py (pure Python), services.py, models, views, booking views/forms/urls, command
 dashboard/    metrics and charts (Phase 6)
-templates/    base.html, registration/login.html, venues/, courses/, timetable/, includes/
+templates/    base.html, registration/login.html, venues/, courses/, timetable/, bookings/, includes/
 seed/         seed_demo_data management command
 tests/        pytest suite
 ```
