@@ -8,9 +8,9 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import User
-from allocation.engine import DAYS
+from allocation.engine import DAYS, DAY_END, DAY_START, SessionData, check_placement
 from allocation.models import Allocation, BookingRequest, BookingStatus
-from allocation.services import booking_suggestions, weekday_key
+from allocation.services import booking_occupancy, venue_data, weekday_key
 from courses.models import Course
 from venues.models import Venue
 
@@ -72,16 +72,40 @@ def _booking(course, target_date, start=17, status=BookingStatus.PENDING, venue=
     return booking
 
 
-def _free_venue(target_date, start=17):
-    from allocation.services import session_for_booking
-
-    booking = _booking(_course(), target_date, start)
-    options = booking_suggestions(
-        target_date, start, session_for_booking(booking), limit=1
+def _find_free_slot(course, target_date, duration=1):
+    """Return the first (start, venue) genuinely free for this course on this date."""
+    session = SessionData(
+        course_code=course.code,
+        lecturer_id=course.lecturer_id,
+        expected_students=course.expected_students,
+        required_type=course.required_type,
+        required_facilities=tuple(
+            sorted(course.required_facilities.values_list("name", flat=True))
+        ),
+        duration_hours=duration,
     )
-    booking.delete()
-    assert options
-    return Venue.objects.get(pk=options[0].venue_id)
+    day = weekday_key(target_date)
+    occupancy = booking_occupancy(target_date)
+    venues = Venue.objects.filter(is_active=True).select_related("building").order_by("pk")
+
+    for start in range(DAY_START, DAY_END - duration + 1):
+        for venue in venues:
+            if not check_placement(venue_data(venue), session, day, start, occupancy):
+                return start, venue
+    return None
+
+
+def _free_booking(course, minimum_offset=1, duration=1):
+    """Pick a future weekday with a slot free of weekly classes and bookings."""
+    value = timezone.localdate() + timedelta(days=minimum_offset)
+    for _ in range(14):
+        if value.weekday() < len(DAYS):
+            slot = _find_free_slot(course, value, duration)
+            if slot is not None:
+                start, venue = slot
+                return value, start, venue
+        value += timedelta(days=1)
+    pytest.fail(f"No free valid slot for {course.code} in the next two weeks.")
 
 
 @pytest.mark.django_db
@@ -143,9 +167,9 @@ def test_live_suggestions_are_role_filtered_and_show_free_venues(client, shared)
 
 @pytest.mark.django_db
 def test_admin_queue_approves_rejects_and_shows_pending_badge(officer_client, shared):
-    target = _next_weekday()
-    pending = _booking(_course(), target)
-    venue = _free_venue(target)
+    course = _course()
+    target, start, venue = _free_booking(course)
+    pending = _booking(course, target, start=start)
 
     queue = officer_client.get(reverse("bookings:queue"))
     approved = officer_client.post(
@@ -245,10 +269,11 @@ def test_admin_and_lecturer_booking_screens_are_role_protected(
 
 @pytest.mark.django_db
 def test_approved_booking_shows_in_all_views_only_for_its_week(officer_client, shared):
-    target = _next_weekday()
     course = _course()
-    venue = _free_venue(target)
-    booking = _booking(course, target, status=BookingStatus.APPROVED, venue=venue)
+    target, start, venue = _free_booking(course)
+    booking = _booking(
+        course, target, start=start, status=BookingStatus.APPROVED, venue=venue
+    )
     week = target - timedelta(days=target.weekday())
     next_week = week + timedelta(days=7)
 
@@ -282,10 +307,11 @@ def test_approved_booking_shows_in_all_views_only_for_its_week(officer_client, s
 def test_conflict_badge_appears_on_grid_and_queue_after_timetable_change(
     officer_client, shared
 ):
-    target = _next_weekday()
     course = _course()
-    venue = _free_venue(target)
-    booking = _booking(course, target, status=BookingStatus.APPROVED, venue=venue)
+    target, start, venue = _free_booking(course)
+    booking = _booking(
+        course, target, start=start, status=BookingStatus.APPROVED, venue=venue
+    )
     week = target - timedelta(days=target.weekday())
 
     clean = officer_client.get(
@@ -296,11 +322,14 @@ def test_conflict_badge_appears_on_grid_and_queue_after_timetable_change(
 
     source = (
         Allocation.objects.filter(run__is_active=True)
-        .exclude(venue_id=venue.pk, day=weekday_key(target), start_time=17)
+        .exclude(venue_id=venue.pk, day=weekday_key(target), start_time=start)
         .first()
     )
     Allocation.objects.filter(pk=source.pk).update(
-        venue_id=venue.pk, day=weekday_key(target), start_time=17, end_time=18
+        venue_id=venue.pk,
+        day=weekday_key(target),
+        start_time=start,
+        end_time=start + 1,
     )
 
     grid = officer_client.get(

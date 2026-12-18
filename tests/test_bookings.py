@@ -7,7 +7,7 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 from accounts.models import User
-from allocation.engine import DAYS, DAY_END, SessionData, check_placement
+from allocation.engine import DAYS, DAY_END, DAY_START, SessionData, check_placement
 from allocation.models import Allocation, BookingRequest, BookingStatus
 from allocation.services import (
     PlacementConflict,
@@ -15,7 +15,6 @@ from allocation.services import (
     approve_booking,
     booking_conflicts,
     booking_occupancy,
-    booking_suggestions,
     booking_violations,
     cancel_booking,
     reject_booking,
@@ -54,19 +53,6 @@ def _course(index=1):
     return Course.objects.filter(lecturer=_lecturer(index)).order_by("code").first()
 
 
-def _session(course, lecturer=None, duration=1):
-    return SessionData(
-        course_code=course.code,
-        lecturer_id=(lecturer or course.lecturer).pk,
-        expected_students=course.expected_students,
-        required_type=course.required_type,
-        required_facilities=tuple(
-            course.required_facilities.values_list("name", flat=True)
-        ),
-        duration_hours=duration,
-    )
-
-
 def _booking(course, target_date, start=17, lecturer=None, status=BookingStatus.PENDING,
              venue=None):
     booking = BookingRequest.objects.create(
@@ -86,11 +72,40 @@ def _booking(course, target_date, start=17, lecturer=None, status=BookingStatus.
     return booking
 
 
-def _free_venue(target_date, start=17):
-    course = _course()
-    options = booking_suggestions(target_date, start, _session(course), limit=1)
-    assert options, "The demo data should leave at least one free venue at 17:00"
-    return options[0].venue_id
+def _find_free_slot(course, target_date, duration=1):
+    """Return the first (start, venue) genuinely free for this course on this date."""
+    session = SessionData(
+        course_code=course.code,
+        lecturer_id=course.lecturer_id,
+        expected_students=course.expected_students,
+        required_type=course.required_type,
+        required_facilities=tuple(
+            sorted(course.required_facilities.values_list("name", flat=True))
+        ),
+        duration_hours=duration,
+    )
+    day = weekday_key(target_date)
+    occupancy = booking_occupancy(target_date)
+    venues = Venue.objects.filter(is_active=True).select_related("building").order_by("pk")
+
+    for start in range(DAY_START, DAY_END - duration + 1):
+        for venue in venues:
+            if not check_placement(venue_data(venue), session, day, start, occupancy):
+                return start, venue
+    return None
+
+
+def _free_booking(course, minimum_offset=1, duration=1):
+    """Pick a future weekday with a slot free of weekly classes and bookings."""
+    value = timezone.localdate() + timedelta(days=minimum_offset)
+    for _ in range(14):
+        if value.weekday() < len(DAYS):
+            slot = _find_free_slot(course, value, duration)
+            if slot is not None:
+                start, venue = slot
+                return value, start, venue
+        value += timedelta(days=1)
+    pytest.fail(f"No free valid slot for {course.code} in the next two weeks.")
 
 
 @pytest.mark.django_db
@@ -131,7 +146,8 @@ def test_booking_validation_rejects_foreign_course_bad_dates_and_late_finish(sha
 
 @pytest.mark.django_db
 def test_occupancy_combines_weekly_allocations_and_approved_bookings(shared):
-    target = _next_weekday()
+    course = _course()
+    target, start, venue = _free_booking(course)
     day = weekday_key(target)
     weekly = next(item for item in active_allocations() if item.day == day)
     assert any(
@@ -141,33 +157,29 @@ def test_occupancy_combines_weekly_allocations_and_approved_bookings(shared):
         for item in booking_occupancy(target)
     )
 
-    course = _course()
-    venue_id = _free_venue(target)
     booking = _booking(
-        course, target, venue=Venue.objects.get(pk=venue_id), status=BookingStatus.APPROVED
+        course, target, start=start, venue=venue, status=BookingStatus.APPROVED
     )
     assert any(
-        item.venue_id == venue_id and item.start == 17
+        item.venue_id == venue.pk and item.start == start
         for item in booking_occupancy(target)
     )
 
     # The same venue at the same time is rejected as already booked.
-    violations = booking_violations(target, 17, booking.venue, session_for_booking(booking))
+    violations = booking_violations(
+        target, start, booking.venue, session_for_booking(booking)
+    )
     assert any("already booked" in item for item in violations)
 
 
 @pytest.mark.django_db
 def test_approve_revalidates_and_fails_if_venue_taken_meanwhile(shared, admin_user):
-    target = _next_weekday()
     course = _course()
-    venue_id = _free_venue(target)
-    venue = Venue.objects.get(pk=venue_id)
-    booking = _booking(course, target, venue=None)
+    target, start, venue = _free_booking(course)
+    booking = _booking(course, target, start=start, venue=None)
 
     # A different request reaches the same slot after the admin form was loaded.
-    _booking(
-        _course(2), target, status=BookingStatus.APPROVED, venue=venue
-    )
+    _booking(_course(2), target, start=start, status=BookingStatus.APPROVED, venue=venue)
 
     with pytest.raises(PlacementConflict) as error:
         approve_booking(booking, venue, admin_user)
@@ -180,16 +192,14 @@ def test_approve_revalidates_and_fails_if_venue_taken_meanwhile(shared, admin_us
 
 @pytest.mark.django_db
 def test_approve_and_reject_store_decision_audit_and_require_note(shared, admin_user):
-    target = _next_weekday()
     course = _course()
-    venue_id = _free_venue(target)
-    venue = Venue.objects.get(pk=venue_id)
+    target, start, venue = _free_booking(course)
 
     approved = approve_booking(
-        _booking(course, target), venue, admin_user, note="Projector checked"
+        _booking(course, target, start=start), venue, admin_user, note="Projector checked"
     )
     assert approved.status == BookingStatus.APPROVED
-    assert approved.venue_id == venue_id
+    assert approved.venue_id == venue.pk
     assert approved.decided_by_id == admin_user.pk
     assert approved.decided_at is not None
     assert approved.decision_note == "Projector checked"
@@ -220,22 +230,25 @@ def test_cancel_is_pending_and_owner_only(shared):
 
 @pytest.mark.django_db
 def test_conflicts_are_computed_on_the_fly_after_timetable_changes(shared):
-    target = _next_weekday()
     course = _course()
-    venue_id = _free_venue(target)
-    venue = Venue.objects.get(pk=venue_id)
-    booking = _booking(course, target, status=BookingStatus.APPROVED, venue=venue)
+    target, start, venue = _free_booking(course)
+    booking = _booking(
+        course, target, start=start, status=BookingStatus.APPROVED, venue=venue
+    )
 
     assert booking_conflicts(booking) == []
 
     # Simulate a regeneration that places a weekly class into the booked slot.
     source = (
         Allocation.objects.filter(run__is_active=True)
-        .exclude(venue_id=venue_id, day=weekday_key(target), start_time=17)
+        .exclude(venue_id=venue.pk, day=weekday_key(target), start_time=start)
         .first()
     )
     Allocation.objects.filter(pk=source.pk).update(
-        venue_id=venue_id, day=weekday_key(target), start_time=17, end_time=18
+        venue_id=venue.pk,
+        day=weekday_key(target),
+        start_time=start,
+        end_time=start + 1,
     )
 
     conflicts = booking_conflicts(booking)
@@ -247,6 +260,6 @@ def test_conflicts_are_computed_on_the_fly_after_timetable_changes(shared):
         venue_data(venue),
         session_for_booking(booking),
         weekday_key(target),
-        17,
+        start,
         active_allocations(),
     ) == conflicts
