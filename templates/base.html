@@ -118,7 +118,7 @@
   <div class="scrim" data-close-drawer hidden></div>
   {% endif %}
 
-  <div class="app-shell">
+  <div class="app-shell {% if user.is_authenticated %}app-shell--authed{% endif %}">
     <main id="main-content" class="page-content {% if not user.is_authenticated %}page-content--auth{% endif %}">
       {% if user.is_authenticated %}
       <header class="page-header">
