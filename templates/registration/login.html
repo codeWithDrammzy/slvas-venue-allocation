@@ -5,7 +5,7 @@
 {% block content %}
 <div class="auth-layout">
   <section class="auth-brand" aria-labelledby="auth-brand-title">
-    <div>
+    <div class="auth-brand-inner">
       <div class="auth-brand-head">
         <span class="brand-mark" aria-hidden="true">SL</span>
         <div>
@@ -14,11 +14,13 @@
         </div>
       </div>
 
-      <h2 id="auth-brand-title" class="auth-brand-title">A clear view of every teaching space.</h2>
-      <p class="auth-brand-copy">
-        Plan the semester timetable, keep venues and lecturers clash-free, and see how well
-        each room is used.
-      </p>
+      <div class="auth-brand-block">
+        <h2 id="auth-brand-title" class="auth-brand-title">A clear view of every teaching space.</h2>
+        <p class="auth-brand-copy">
+          Plan the semester timetable, keep venues and lecturers clash-free, and see how well
+          each room is used.
+        </p>
+      </div>
 
       <ul class="auth-brand-list">
         <li>
@@ -34,12 +36,17 @@
           <span>Track clashes and utilisation in one place.</span>
         </li>
       </ul>
+
+      <p class="auth-brand-foot">For timetable officers and lecturers only.</p>
     </div>
-    <p class="auth-brand-foot">For timetable officers and lecturers only.</p>
   </section>
 
   <section class="auth-panel" aria-label="Sign in form">
     <div class="auth-card">
+      <div class="auth-mobile-brand">
+        <span class="brand-mark" aria-hidden="true">SL</span>
+        <span class="auth-mobile-name">SLVAS</span>
+      </div>
       <p class="eyebrow">SLVAS</p>
       <h1 class="auth-card-title">Sign in</h1>
       <p class="auth-card-copy">Use your timetable account to continue.</p>
@@ -73,7 +80,7 @@
       </form>
 
       <p class="auth-foot">
-        Students can view the published timetable without signing in.
+        Student view: <a href="{% url 'public_timetable' %}">View the published timetable</a>
       </p>
     </div>
   </section>
