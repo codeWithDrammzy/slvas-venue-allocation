@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{% block title %}Student timetable{% endblock %} · SLVAS</title>
+  <title>{% block title %}Student timetable{% endblock %} ? SLVAS</title>
   <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
   <link rel="stylesheet" href="{% static 'css/slv.css' %}">
   <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
@@ -57,7 +57,7 @@
       button.dataset.previousLabel = button.textContent.trim();
       button.classList.add('is-working');
       button.disabled = true;
-      button.textContent = 'Working…';
+      button.textContent = 'Working?';
     });
   </script>
   {% block extra_scripts %}{% endblock %}
