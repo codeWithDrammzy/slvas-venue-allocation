@@ -26,20 +26,27 @@
       </thead>
       <tbody>
         {% for item in requests %}
-        <tr>
+        <tr class="booking-row">
           <td><strong>{{ item.course.code }}</strong><br>{{ item.course.title }}</td>
-          <td class="num">{{ item.date|date:"D d M Y" }}<br>{{ item.start_hour|stringformat:"02d" }}:00–{{ item.start_hour|add:item.duration_hours|stringformat:"02d" }}:00</td>
+          <td class="datetime-cell">
+            <span class="datetime-date">{{ item.date|date:"D d M Y" }}</span>
+            <span class="datetime-time">{{ item.start_hour|stringformat:"02d" }}:00 - {{ item.start_hour|add:item.duration_hours|stringformat:"02d" }}:00</span>
+          </td>
           <td class="numeric">{{ item.expected_students }}</td>
           <td>
-            {% if item.status == 'approved' %}<span class="badge badge-active">Approved</span>
-            {% elif item.status == 'pending' %}<span class="badge badge-warning">Pending</span>
-            {% elif item.status == 'rejected' %}<span class="badge badge-inactive">Rejected</span>
-            {% else %}<span class="badge badge-inactive">Cancelled</span>{% endif %}
+            <div class="status-stack">
+              {% if item.status == 'approved' %}<span class="badge badge-active">Approved</span>
+              {% elif item.status == 'pending' %}<span class="badge badge-warning">Pending</span>
+              {% elif item.status == 'rejected' %}<span class="badge badge-inactive">Rejected</span>
+              {% else %}<span class="badge badge-inactive">Cancelled</span>{% endif %}
+            </div>
           </td>
           <td>{{ item.reason }}</td>
-          <td>
-            {% if item.venue %}{{ item.venue.name }}{% else %}—{% endif %}
-            {% if item.decision_note %}<br><span class="form-help">{{ item.decision_note }}</span>{% endif %}
+          <td class="decision-cell">
+            <div class="decision-decided">
+              {% if item.venue %}<span class="decision-venue-name">{{ item.venue.name }}</span>{% else %}<span class="decision-venue-name">—</span>{% endif %}
+              {% if item.decision_note %}<span class="decision-note">{{ item.decision_note }}</span>{% endif %}
+            </div>
           </td>
           <td>
             {% if item.status == 'pending' %}

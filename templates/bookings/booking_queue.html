@@ -6,11 +6,11 @@
 
 {% block content %}
 <form method="get" class="card table-toolbar mb-6" role="search">
-  <div>
+  <div class="toolbar-field toolbar-field--grow">
     <label class="form-label" for="queue-q">Search lecturer or course</label>
     <input id="queue-q" name="q" value="{{ q }}" placeholder="name or course code" class="form-input">
   </div>
-  <div>
+  <div class="toolbar-field">
     <label class="form-label" for="queue-status">Status</label>
     <select id="queue-status" name="status" class="form-select">
       <option value="">All statuses</option>
@@ -19,7 +19,10 @@
       {% endfor %}
     </select>
   </div>
-  <button type="submit" class="btn btn-secondary">Filter</button>
+  <div class="toolbar-actions">
+    <button type="submit" class="btn btn-primary">Filter</button>
+    <a href="{% url 'bookings:queue' %}" class="btn-link-muted">Reset</a>
+  </div>
 </form>
 
 <section aria-labelledby="queue-heading" class="card p-0">
@@ -39,43 +42,67 @@
       <tbody>
         {% for row in rows %}
         {% with item=row.booking %}
-        <tr>
+        <tr class="booking-row">
           <td>
             <strong>{{ item.course.code }}</strong> — {{ item.course.title }}<br>
             <span class="form-help">{{ item.lecturer.get_full_name|default:item.lecturer.username }} · {{ item.expected_students }} students</span>
           </td>
-          <td class="num">{{ item.date|date:"D d M Y" }}<br>{{ item.start_hour|stringformat:"02d" }}:00–{{ item.start_hour|add:item.duration_hours|stringformat:"02d" }}:00</td>
+          <td class="datetime-cell">
+            <span class="datetime-date">{{ item.date|date:"D d M Y" }}</span>
+            <span class="datetime-time">{{ item.start_hour|stringformat:"02d" }}:00 - {{ item.start_hour|add:item.duration_hours|stringformat:"02d" }}:00</span>
+          </td>
           <td>{{ item.reason }}</td>
           <td>
-            {% if item.status == 'approved' %}<span class="badge badge-active">Approved</span>
-            {% elif item.status == 'pending' %}<span class="badge badge-warning">Pending</span>
-            {% elif item.status == 'rejected' %}<span class="badge badge-inactive">Rejected</span>
-            {% else %}<span class="badge badge-inactive">Cancelled</span>{% endif %}
-            {% if row.conflicts %}<span class="badge badge-danger mt-1">Conflicts with timetable</span>{% endif %}
+            <div class="status-stack">
+              {% if item.status == 'approved' %}<span class="badge badge-active">Approved</span>
+              {% elif item.status == 'pending' %}<span class="badge badge-warning">Pending</span>
+              {% elif item.status == 'rejected' %}<span class="badge badge-inactive">Rejected</span>
+              {% else %}<span class="badge badge-inactive">Cancelled</span>{% endif %}
+              {% if row.conflicts %}<span class="badge badge-danger">Conflicts with timetable</span>{% endif %}
+            </div>
           </td>
-          <td>
+          <td class="decision-cell">
             {% if item.status == 'pending' %}
-              {% if row.suggestions %}
-              <form method="post" action="{% url 'bookings:approve' item.pk %}" class="mb-2 flex flex-wrap gap-2">
-                {% csrf_token %}
-                <select name="venue" class="form-select" aria-label="Venue for {{ item.course.code }}">
-                  {% for option in row.suggestions %}
-                  <option value="{{ option.id }}" {% if forloop.first %}selected{% endif %}>{{ option.name }} · {{ option.time }} ({{ option.score }})</option>
-                  {% endfor %}
-                </select>
-                <button type="submit" class="btn btn-primary">Approve</button>
-              </form>
-              {% else %}
-              <p class="form-error">No suitable venue is free at that time.</p>
-              {% endif %}
-              <form method="post" action="{% url 'bookings:reject' item.pk %}" class="flex flex-wrap gap-2">
-                {% csrf_token %}
-                <input name="note" required placeholder="Reason for rejection" class="form-input" aria-label="Rejection note for {{ item.course.code }}">
-                <button type="submit" class="btn btn-secondary">Reject</button>
-              </form>
+              <div class="decision-pending" data-decision>
+                <div class="decision-main">
+                  {% if row.suggestions %}
+                  <form method="post" action="{% url 'bookings:approve' item.pk %}" class="decision-approve-form">
+                    {% csrf_token %}
+                    <div class="decision-venue">
+                      <label class="form-label decision-label" for="venue-{{ item.pk }}">Venue</label>
+                      <select id="venue-{{ item.pk }}" name="venue" class="form-select decision-select">
+                        {% for option in row.suggestions %}
+                        <option value="{{ option.id }}" {% if forloop.first %}selected{% endif %}>{{ option.name }} · {{ option.time }} ({{ option.score }})</option>
+                        {% endfor %}
+                      </select>
+                    </div>
+                    <div class="decision-actions">
+                      <button type="submit" class="btn btn-primary">Approve</button>
+                      <button type="button" class="btn btn-reject" data-reject-toggle aria-expanded="false" aria-controls="reject-panel-{{ item.pk }}">Reject</button>
+                    </div>
+                  </form>
+                  {% else %}
+                  <div class="decision-no-venue">
+                    <p class="form-error">No suitable venue is free at that time.</p>
+                    <button type="button" class="btn btn-reject" data-reject-toggle aria-expanded="false" aria-controls="reject-panel-{{ item.pk }}">Reject</button>
+                  </div>
+                  {% endif %}
+                </div>
+                <form method="post" action="{% url 'bookings:reject' item.pk %}" class="decision-reject-form" id="reject-panel-{{ item.pk }}" hidden>
+                  {% csrf_token %}
+                  <label class="form-label decision-label" for="note-{{ item.pk }}">Reason (required)</label>
+                  <input id="note-{{ item.pk }}" name="note" required placeholder="Reason for rejection" class="form-input">
+                  <div class="decision-reject-actions">
+                    <button type="submit" class="btn btn-danger">Confirm</button>
+                    <button type="button" class="btn btn-secondary" data-reject-cancel>Cancel</button>
+                  </div>
+                </form>
+              </div>
             {% else %}
-              {% if item.venue %}<span>{{ item.venue.name }}</span>{% endif %}
-              {% if item.decision_note %}<span class="form-help">{{ item.decision_note }}</span>{% endif %}
+              <div class="decision-decided">
+                {% if item.venue %}<span class="decision-venue-name">{{ item.venue.name }}</span>{% else %}<span class="decision-venue-name">No venue assigned</span>{% endif %}
+                {% if item.decision_note %}<span class="decision-note">{{ item.decision_note }}</span>{% endif %}
+              </div>
             {% endif %}
           </td>
         </tr>
@@ -95,4 +122,37 @@
   </div>
   {% endif %}
 </section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  (function () {
+    document.addEventListener('click', function (event) {
+      var toggle = event.target.closest('[data-reject-toggle]');
+      if (toggle) {
+        var panel = document.getElementById(toggle.getAttribute('aria-controls'));
+        if (!panel) return;
+        var willOpen = panel.hasAttribute('hidden');
+        panel.hidden = !willOpen;
+        toggle.setAttribute('aria-expanded', String(willOpen));
+        if (willOpen) {
+          var input = panel.querySelector('input[name="note"]');
+          if (input) input.focus();
+        }
+        return;
+      }
+      var cancel = event.target.closest('[data-reject-cancel]');
+      if (cancel) {
+        var form = cancel.closest('.decision-reject-form');
+        if (!form) return;
+        form.hidden = true;
+        var container = form.closest('[data-decision]');
+        var btn = container ? container.querySelector('[data-reject-toggle]') : null;
+        if (btn) btn.setAttribute('aria-expanded', 'false');
+        var note = form.querySelector('input[name="note"]');
+        if (note) note.value = '';
+      }
+    });
+  })();
+</script>
 {% endblock %}
