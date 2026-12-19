@@ -63,31 +63,53 @@
     </div>
 
     <nav class="sidebar-nav" aria-label="Main navigation">
+      {% if user.role == 'admin' %}
       <div class="nav-group">
         <p class="nav-label">Workspace</p>
         <a href="{% url 'dashboard' %}" class="nav-link" aria-current="{% if request.path == '/' %}page{% else %}false{% endif %}">
           <svg class="icon" aria-hidden="true"><use href="#icon-dashboard"></use></svg>
           <span>Dashboard</span>
         </a>
+      </div>
+
+      <div class="nav-group">
+        <p class="nav-label">Planning</p>
         <a href="{% url 'timetable:home' %}" class="nav-link" aria-current="{% if '/timetable/' in request.path %}page{% else %}false{% endif %}">
           <svg class="icon" aria-hidden="true"><use href="#icon-calendar"></use></svg>
           <span>Timetable</span>
         </a>
-        {% if user.role == 'admin' %}
+        <a href="{% url 'courses:list' %}" class="nav-link" aria-current="{% if '/courses/' in request.path and not request.GET.lecturer %}page{% else %}false{% endif %}">
+          <svg class="icon" aria-hidden="true"><use href="#icon-book"></use></svg>
+          <span>Courses</span>
+        </a>
         <a href="{% url 'venues:list' %}" class="nav-link" aria-current="{% if '/venues/' in request.path %}page{% else %}false{% endif %}">
           <svg class="icon" aria-hidden="true"><use href="#icon-building"></use></svg>
           <span>Venues</span>
         </a>
-        {% endif %}
-        <a href="{% url 'courses:list' %}" class="nav-link" aria-current="{% if '/courses/' in request.path %}page{% else %}false{% endif %}">
-          <svg class="icon" aria-hidden="true"><use href="#icon-book"></use></svg>
-          <span>Courses</span>
+        <a href="{% url 'courses:list' %}#lecturer-filter" class="nav-link" aria-current="{% if '/courses/' in request.path and request.GET.lecturer %}page{% else %}false{% endif %}">
+          <svg class="icon" aria-hidden="true"><use href="#icon-user"></use></svg>
+          <span>Lecturers</span>
         </a>
-        <a href="{% if user.role == 'admin' %}{% url 'bookings:queue' %}{% else %}{% url 'bookings:list' %}{% endif %}"
-           class="nav-link" aria-current="{% if '/bookings/' in request.path %}page{% else %}false{% endif %}">
+      </div>
+
+      <div class="nav-group">
+        <p class="nav-label">Requests</p>
+        <a href="{% url 'bookings:queue' %}" class="nav-link" aria-current="{% if '/bookings/' in request.path %}page{% else %}false{% endif %}">
           <svg class="icon" aria-hidden="true"><use href="#icon-ticket"></use></svg>
           <span>Bookings</span>
-          {% if user.role == 'admin' and pending_booking_count %}<span class="nav-badge num" aria-label="{{ pending_booking_count }} pending requests">{{ pending_booking_count }}</span>{% endif %}
+          {% if pending_booking_count %}<span class="nav-badge num" aria-label="{{ pending_booking_count }} pending requests">{{ pending_booking_count }}</span>{% endif %}
+        </a>
+      </div>
+
+      <div class="nav-group">
+        <p class="nav-label">Insights</p>
+        <a href="{% url 'dashboard' %}#analytics" class="nav-link" aria-current="false">
+          <svg class="icon" aria-hidden="true"><use href="#icon-chart"></use></svg>
+          <span>Analytics</span>
+        </a>
+        <a href="{% url 'dashboard' %}#comparison-heading" class="nav-link" aria-current="false">
+          <svg class="icon" aria-hidden="true"><use href="#icon-chart"></use></svg>
+          <span>Comparison</span>
         </a>
       </div>
 
@@ -105,6 +127,18 @@
           </button>
         </form>
       </div>
+      {% else %}
+      <div class="nav-group">
+        <a href="{% url 'timetable:home' %}" class="nav-link" aria-current="{% if '/timetable/' in request.path %}page{% else %}false{% endif %}">
+          <svg class="icon" aria-hidden="true"><use href="#icon-calendar"></use></svg>
+          <span>My timetable</span>
+        </a>
+        <a href="{% url 'bookings:list' %}" class="nav-link" aria-current="{% if '/bookings/' in request.path %}page{% else %}false{% endif %}">
+          <svg class="icon" aria-hidden="true"><use href="#icon-ticket"></use></svg>
+          <span>My requests</span>
+        </a>
+      </div>
+      {% endif %}
     </nav>
 
     <div class="sidebar-user">
@@ -120,24 +154,23 @@
 
   <div class="app-shell {% if user.is_authenticated %}app-shell--authed{% endif %}">
     <main id="main-content" class="page-content {% if not user.is_authenticated %}page-content--auth{% endif %}">
-      {% if user.is_authenticated %}
-      <header class="page-header">
-        <div class="page-header-main">
-          <button type="button" class="btn-icon drawer-toggle" data-open-drawer
-                  aria-controls="app-sidebar" aria-expanded="false" aria-label="Open navigation">
-            <svg class="icon" aria-hidden="true"><use href="#icon-menu"></use></svg>
-          </button>
-          <div class="page-header-copy">
-            <p class="breadcrumb">Workspace</p>
-            <h1 class="page-title">{% block page_title %}Dashboard{% endblock %}</h1>
-            {% block page_subtitle %}{% endblock %}
-          </div>
-          {% block page_actions %}{% endblock %}
-        </div>
-      </header>
-      {% endif %}
-
       <div class="page-inner">
+        {% if user.is_authenticated %}
+        <header class="page-header">
+          <div class="page-header-main">
+            <button type="button" class="btn-icon drawer-toggle" data-open-drawer
+                    aria-controls="app-sidebar" aria-expanded="false" aria-label="Open navigation">
+              <svg class="icon" aria-hidden="true"><use href="#icon-menu"></use></svg>
+            </button>
+            <div class="page-header-copy">
+              <p class="breadcrumb">Workspace</p>
+              <h1 class="page-title">{% block page_title %}Dashboard{% endblock %}</h1>
+              {% block page_subtitle %}{% endblock %}
+            </div>
+            <div class="page-actions">{% block page_actions %}{% endblock %}</div>
+          </div>
+        </header>
+        {% endif %}
         {% if messages %}
         <div class="mb-6 space-y-3" aria-live="polite">
           {% for message in messages %}

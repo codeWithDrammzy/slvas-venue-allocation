@@ -305,18 +305,17 @@ button:disabled,
 .page-content--auth { display: grid; min-height: 100vh; place-items: center; }
 
 .page-header {
-  padding: var(--space-6) var(--space-8);
+  padding: 0 0 var(--space-6);
+  margin-bottom: var(--space-6);
   border-bottom: 1px solid var(--line);
-  background: var(--card);
+  background: transparent;
 }
 
 .page-header-main {
   display: flex;
-  max-width: 1200px;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-4);
-  margin: 0 auto;
 }
 
 .page-header-copy { min-width: 0; }
@@ -517,13 +516,13 @@ button:disabled,
   .sidebar.is-open { transform: translateX(0); }
   .scrim[hidden] { display: none; }
   .drawer-toggle { display: inline-flex; }
-  .page-header { padding: var(--space-5); }
   .page-inner { padding: var(--space-6) var(--space-5); }
 }
 
 @media (max-width: 767px) {
   .page-header-main { align-items: flex-start; flex-direction: column; }
   .page-actions { width: 100%; }
+  .page-actions:empty { display: none; }
 }
 
 /* Badges ----------------------------------------------------------------- */
@@ -780,7 +779,42 @@ button:disabled,
 }
 
 .table-toolbar .form-input,
-.table-toolbar .form-select { min-width: 180px; }
+.table-toolbar .form-select { min-width: 180px; min-height: 40px; }
+
+.toolbar-field { min-width: 0; }
+.toolbar-field--grow { flex: 1 1 280px; }
+.toolbar-field--grow .form-input { width: 100%; }
+.toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-left: auto;
+  min-height: 40px;
+}
+.toolbar-actions .btn { min-height: 40px; }
+.btn-link-muted {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.btn-link-muted:hover { color: var(--cobalt-hover); }
+
+.secondary-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  color: var(--cobalt);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.secondary-link:hover { color: var(--cobalt-hover); }
 
 .table-footer {
   display: flex;
@@ -794,6 +828,96 @@ button:disabled,
   font-size: 12px;
   line-height: 16px;
 }
+
+/* Bookings / decision cells --------------------------------------------- */
+.datetime-cell { white-space: nowrap; }
+.datetime-date,
+.datetime-time {
+  display: block;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink-700);
+  font-variant-numeric: tabular-nums;
+}
+.datetime-time { color: var(--muted); }
+
+.status-stack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.decision-cell { min-width: 320px; }
+.decision-pending { display: grid; gap: var(--space-2); }
+.decision-main { min-width: 0; }
+.decision-approve-form {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.decision-venue { min-width: 180px; flex: 1 1 220px; }
+.decision-label {
+  margin-bottom: 4px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.decision-select {
+  min-height: 40px;
+  max-width: 100%;
+}
+.decision-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+}
+.decision-actions .btn { min-height: 40px; }
+.btn-reject {
+  border-color: #E7CACA;
+  background: transparent;
+  color: var(--danger);
+}
+.btn-reject:hover {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.decision-no-venue {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.decision-no-venue .form-error { margin: 0; }
+.decision-reject-form {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 420px;
+  padding-top: var(--space-2);
+}
+.decision-reject-form[hidden] { display: none !important; }
+.decision-reject-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.decision-reject-actions .btn { min-height: 36px; }
+.decision-decided { display: grid; gap: 2px; }
+.decision-venue-name {
+  color: var(--text);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.decision-note {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+.booking-row > td { vertical-align: top; }
 
 /* Dialogs and toasts ----------------------------------------------------- */
 dialog {

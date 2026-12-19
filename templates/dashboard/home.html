@@ -13,7 +13,7 @@
 
 {% block content %}
 {% if not active_run %}
-<div class="card">
+<div id="analytics" class="card">
   <div class="empty-state">
     <span class="empty-state-icon" aria-hidden="true">
       <svg class="icon icon-lg"><use href="#icon-chart"></use></svg>
@@ -24,11 +24,12 @@
       utilisation charts and the first-fit comparison will appear here.
     </p>
     <div class="empty-state-actions">{% include "timetable/generate_controls.html" %}</div>
+    <a href="{% url 'comparison' %}" class="secondary-link">Open comparison page</a>
   </div>
 </div>
 {% else %}
 
-<section aria-labelledby="kpi-heading">
+<section id="analytics" aria-labelledby="kpi-heading">
   <h2 id="kpi-heading" class="section-title">Key metrics</h2>
   <p class="section-subtitle">Recomputed from the active timetable on every page load.</p>
   <div class="kpi-strip mt-4">
@@ -136,6 +137,7 @@
         <p class="section-subtitle">
           Re-run Smart and First-Fit in memory on the current venues and requests. The active timetable is untouched.
         </p>
+        <a href="{% url 'comparison' %}" class="secondary-link">Open comparison page</a>
       </div>
       <div class="flex flex-wrap gap-2">
         <button type="button" class="btn btn-primary"
