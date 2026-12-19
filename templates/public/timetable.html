@@ -61,16 +61,16 @@
 <section class="mb-6 no-print" aria-label="Timetable filters">
   <h2 class="sr-only">Timetable view</h2>
   {% if options %}
-  <form method="get" class="card flex flex-wrap items-end gap-4 p-5" role="search">
+  <form method="get" class="card table-toolbar" role="search">
     <input type="hidden" name="view" value="{{ view }}">
     <input type="hidden" name="week" value="{{ week_start|date:'Y-m-d' }}">
     {% if view == 'course' %}
-    <div class="min-w-[14rem] flex-1">
+    <div class="toolbar-field toolbar-field--grow">
       <label class="form-label" for="public-query">Search by code or title</label>
       <input id="public-query" name="q" value="{{ query }}" class="form-input" placeholder="e.g. CSC101 or database">
     </div>
     {% endif %}
-    <div class="min-w-[16rem] flex-1">
+    <div class="toolbar-field toolbar-field--grow">
       <label class="form-label" for="public-selection">Select {{ view }}</label>
       <select id="public-selection" name="{{ selection_param }}" class="form-select"
               onchange="this.form.submit()">
@@ -79,7 +79,10 @@
         {% endfor %}
       </select>
     </div>
-    <button type="submit" class="btn btn-secondary">View</button>
+    <div class="toolbar-actions">
+      <button type="submit" class="btn btn-primary">Filter</button>
+      <a href="{% url 'public_timetable' %}?view={{ view }}" class="btn-link-muted">Reset</a>
+    </div>
   </form>
   {% else %}
   <div class="card">

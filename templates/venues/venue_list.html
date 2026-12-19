@@ -15,11 +15,11 @@
 
 {% block content %}
 <form method="get" class="card table-toolbar mb-6" role="search">
-  <div>
+  <div class="toolbar-field toolbar-field--grow">
     <label class="form-label" for="q">Search</label>
     <input type="text" id="q" name="q" value="{{ q }}" placeholder="Venue name" class="form-input">
   </div>
-  <div>
+  <div class="toolbar-field">
     <label class="form-label" for="building">Building</label>
     <select id="building" name="building" class="form-select">
       <option value="">All buildings</option>
@@ -28,7 +28,7 @@
       {% endfor %}
     </select>
   </div>
-  <div>
+  <div class="toolbar-field">
     <label class="form-label" for="venue_type">Type</label>
     <select id="venue_type" name="venue_type" class="form-select">
       <option value="">All types</option>
@@ -37,7 +37,7 @@
       {% endfor %}
     </select>
   </div>
-  <div>
+  <div class="toolbar-field">
     <label class="form-label" for="active">Status</label>
     <select id="active" name="active" class="form-select">
       <option value="">Any status</option>
@@ -45,9 +45,9 @@
       <option value="0" {% if active == '0' %}selected{% endif %}>Inactive</option>
     </select>
   </div>
-  <div class="flex flex-wrap gap-2">
+  <div class="toolbar-actions">
     <button type="submit" class="btn btn-primary">Filter</button>
-    <a href="{% url 'venues:list' %}" class="btn btn-secondary">Clear</a>
+    <a href="{% url 'venues:list' %}" class="btn-link-muted">Reset</a>
   </div>
 </form>
 

@@ -12,12 +12,12 @@
 {% endblock %}
 
 {% block content %}
-<form method="get" class="card table-toolbar mb-6" role="search">
-  <div>
+<form method="get" class="card table-toolbar mb-6" role="search" id="lecturer-filter">
+  <div class="toolbar-field toolbar-field--grow">
     <label class="form-label" for="q">Search</label>
     <input type="text" id="q" name="q" value="{{ q }}" placeholder="Code or title" class="form-input">
   </div>
-  <div>
+  <div class="toolbar-field">
     <label class="form-label" for="lecturer">Lecturer</label>
     <select id="lecturer" name="lecturer" class="form-select">
       <option value="">All lecturers</option>
@@ -26,9 +26,9 @@
       {% endfor %}
     </select>
   </div>
-  <div class="flex flex-wrap gap-2">
+  <div class="toolbar-actions">
     <button type="submit" class="btn btn-primary">Filter</button>
-    <a href="{% url 'courses:list' %}" class="btn btn-secondary">Clear</a>
+    <a href="{% url 'courses:list' %}" class="btn-link-muted">Reset</a>
   </div>
 </form>
 
