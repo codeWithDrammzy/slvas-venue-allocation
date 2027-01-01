@@ -14,6 +14,8 @@ WEEKDAYS = ["mon", "tue", "wed", "thu", "fri"]
 DAYS_PER_WEEK = 5
 HOURS_PER_DAY = 10
 LECTURER_PASSWORD = "Lecturer123!"
+ADMIN_USERNAME = "admin"
+ADMIN_PASSWORD = "Admin123!"
 
 # Deliberately hard cases, kept visible for the Phase 3 evaluation.
 HARD_A_CODE = "GST101"
@@ -389,6 +391,7 @@ class Command(BaseCommand):
         buildings = self._seed_buildings()
         self._seed_venues(buildings, facilities)
         lecturers = self._seed_lecturers()
+        self._ensure_admin()
         for spec in build_course_specs(rng):
             self._seed_course(spec, facilities, lecturers)
         self._print_summary()
@@ -490,6 +493,25 @@ class Command(BaseCommand):
             lecturers[number] = user
         return lecturers
 
+    def _ensure_admin(self):
+        user, _created = User.objects.get_or_create(
+            username=ADMIN_USERNAME,
+            defaults={
+                "role": User.Role.ADMIN,
+                "is_staff": True,
+                "is_superuser": True,
+                "email": "admin@slvas.example.edu",
+            },
+        )
+        user.role = User.Role.ADMIN
+        user.is_staff = True
+        user.is_superuser = True
+        if not user.email:
+            user.email = "admin@slvas.example.edu"
+        user.set_password(ADMIN_PASSWORD)
+        user.save()
+        return user
+
     def _seed_course(self, spec, facilities, lecturers):
         course, _ = Course.objects.update_or_create(
             code=spec["code"],
@@ -531,6 +553,7 @@ class Command(BaseCommand):
         for label, value in rows:
             self.stdout.write(f"{label:<26}{value}")
         self.stdout.write("")
+        self.stdout.write(f"Admin login: {ADMIN_USERNAME} / {ADMIN_PASSWORD}")
         self.stdout.write(f"Lecturer password: {LECTURER_PASSWORD}")
         self.stdout.write("Deliberate hard cases:")
         self.stdout.write(

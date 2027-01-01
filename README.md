@@ -86,11 +86,15 @@ Requires Python 3.10+ (3.12 recommended).
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe manage.py migrate
-.\.venv\Scripts\python.exe manage.py createsuperuser
 .\.venv\Scripts\python.exe manage.py seed_demo_data
 .\.venv\Scripts\python.exe manage.py generate_timetable --algorithm smart
 .\.venv\Scripts\python.exe manage.py runserver
 ```
+
+`seed_demo_data` creates the demo admin (`admin` / `Admin123!`) and 14 lecturers
+(`lecturer1`..`lecturer14` / `Lecturer123!`). To create a different admin account
+instead, run `python manage.py createsuperuser` before or after seeding (superusers
+are created with the `admin` role automatically).
 
 If PowerShell blocks activation scripts, use `Set-ExecutionPolicy -Scope Process
 -ExecutionPolicy Bypass` for the current session, or call

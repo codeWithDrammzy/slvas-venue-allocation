@@ -249,3 +249,49 @@ def test_running_seed_twice_with_reset_gives_identical_counts(seeded):
     second = _counts()
 
     assert first == expected == second
+
+
+@pytest.mark.django_db
+def test_seed_creates_demo_admin_who_can_log_in(db, client):
+    call_command("seed_demo_data", stdout=StringIO())
+
+    admin = User.objects.get(username="admin")
+    assert admin.role == User.Role.ADMIN
+    assert admin.is_staff is True
+    assert admin.is_superuser is True
+
+    logged_in = client.login(username="admin", password="Admin123!")
+    assert logged_in is True
+    response = client.get("/")
+    assert response.status_code == 200
+
+
+@pytest.mark.django_db
+def test_seeding_twice_leaves_exactly_one_admin(db):
+    call_command("seed_demo_data", stdout=StringIO())
+    call_command("seed_demo_data", stdout=StringIO())
+
+    assert User.objects.filter(username="admin").count() == 1
+    admin = User.objects.get(username="admin")
+    assert admin.role == User.Role.ADMIN
+
+
+@pytest.mark.django_db
+def test_reset_leaves_working_admin(seeded, client):
+    call_command("seed_demo_data", "--reset", stdout=StringIO())
+
+    admin = User.objects.get(username="admin")
+    assert admin.role == User.Role.ADMIN
+    assert admin.is_staff is True
+    assert admin.is_superuser is True
+    assert client.login(username="admin", password="Admin123!") is True
+
+
+@pytest.mark.django_db
+def test_create_superuser_sets_admin_role(db):
+    user = User.objects.create_superuser(
+        username="boss", email="boss@example.edu", password="Pass123!"
+    )
+    assert user.role == User.Role.ADMIN
+    assert user.is_superuser is True
+    assert user.is_staff is True
