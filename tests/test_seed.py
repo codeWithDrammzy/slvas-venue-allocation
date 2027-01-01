@@ -160,3 +160,92 @@ def test_lecturer_workload_is_within_limits(seeded):
     for lecturer in lecturers:
         assert 4 <= lecturer.course_count <= 6
         assert lecturer.hours <= 18
+
+
+@pytest.mark.django_db
+def test_reset_succeeds_after_booking_requests_exist_for_seeded_course(seeded):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from allocation.models import BookingRequest, BookingStatus
+
+    course = Course.objects.get(code="CSC101")
+    lecturer = course.lecturer
+    venue = Venue.objects.get(name="LT101")
+    monday = timezone.localdate() + timedelta(days=(7 - timezone.localdate().weekday()) % 7)
+    if monday.weekday() >= 5:
+        monday += timedelta(days=7 - monday.weekday())
+
+    pending = BookingRequest.objects.create(
+        lecturer=lecturer,
+        course=course,
+        date=monday,
+        start_hour=8,
+        duration_hours=1,
+        expected_students=course.expected_students,
+        required_type=course.required_type,
+        reason="Pending make-up class",
+        status=BookingStatus.PENDING,
+    )
+    approved = BookingRequest.objects.create(
+        lecturer=lecturer,
+        course=course,
+        date=monday + timedelta(days=1),
+        start_hour=9,
+        duration_hours=1,
+        expected_students=course.expected_students,
+        required_type=course.required_type,
+        reason="Approved make-up class",
+        status=BookingStatus.APPROVED,
+        venue=venue,
+    )
+
+    call_command("seed_demo_data", "--reset", stdout=StringIO())
+
+    assert not BookingRequest.objects.filter(pk__in=[pending.pk, approved.pk]).exists()
+    assert _counts() == (6, 13, 14, 70, 70)
+
+
+@pytest.mark.django_db
+def test_reset_succeeds_after_timetable_generated_and_manual_edit(seeded):
+    from allocation.models import Allocation, TimetableRun
+    from allocation.services import apply_manual_edit, generate_timetable, placement_violations, session_for_allocation
+
+    admin = User.objects.create_superuser(
+        username="seedresetadmin", email="seedreset@example.edu", password="Pass123!"
+    )
+    run = generate_timetable(algorithm="smart", activate=True)
+
+    edited = False
+    for allocation in Allocation.objects.filter(run=run).select_related("venue", "session_request__course"):
+        session = session_for_allocation(allocation)
+        for venue in Venue.objects.filter(is_active=True).exclude(pk=allocation.venue_id):
+            violations = placement_violations(venue, session, allocation.day, allocation.start_time, ignore=allocation)
+            if not violations:
+                apply_manual_edit(allocation, venue, allocation.day, allocation.start_time, admin)
+                edited = True
+                break
+        if edited:
+            break
+
+    assert edited, "Expected at least one safe manual edit on seeded timetable"
+    assert Allocation.objects.filter(run=run, is_manual=True).exists()
+
+    call_command("seed_demo_data", "--reset", stdout=StringIO())
+
+    assert TimetableRun.objects.count() == 0
+    assert Allocation.objects.count() == 0
+    assert _counts() == (6, 13, 14, 70, 70)
+
+
+@pytest.mark.django_db
+def test_running_seed_twice_with_reset_gives_identical_counts(seeded):
+    expected = _counts()
+
+    call_command("seed_demo_data", "--reset", stdout=StringIO())
+    first = _counts()
+    call_command("seed_demo_data", "--reset", stdout=StringIO())
+    second = _counts()
+
+    assert first == expected == second

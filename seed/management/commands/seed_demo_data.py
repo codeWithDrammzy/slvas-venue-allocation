@@ -395,16 +395,48 @@ class Command(BaseCommand):
 
     def _reset(self):
         codes = [spec["code"] for spec in build_course_specs()]
-        SessionRequest.objects.filter(course__code__in=codes).delete()
-        Course.objects.filter(code__in=codes).delete()
-        Venue.objects.filter(name__in=[spec["name"] for spec in VENUE_SPECS]).delete()
+        venue_names = [spec["name"] for spec in VENUE_SPECS]
+        lecturer_usernames = [entry[0] for entry in LECTURERS]
+
+        seeded_course_ids = list(
+            Course.objects.filter(code__in=codes).values_list("pk", flat=True)
+        )
+        seeded_venue_ids = list(
+            Venue.objects.filter(name__in=venue_names).values_list("pk", flat=True)
+        )
+        seeded_lecturer_ids = list(
+            User.objects.filter(
+                username__in=lecturer_usernames,
+                role=User.Role.LECTURER,
+            ).values_list("pk", flat=True)
+        )
+
+        # Dependent rows first: PROTECT FKs would block course/venue/user deletion.
+        from django.db.models import Q
+
+        from allocation.models import Allocation, BookingRequest, TimetableRun, UnallocatedSession
+
+        BookingRequest.objects.filter(
+            Q(course_id__in=seeded_course_ids) | Q(lecturer_id__in=seeded_lecturer_ids)
+        ).delete()
+
+        Allocation.objects.filter(
+            Q(session_request__course_id__in=seeded_course_ids) | Q(venue_id__in=seeded_venue_ids)
+        ).delete()
+        UnallocatedSession.objects.filter(
+            session_request__course_id__in=seeded_course_ids
+        ).delete()
+        TimetableRun.objects.filter(
+            allocations__isnull=True, unallocated_sessions__isnull=True
+        ).delete()
+
+        SessionRequest.objects.filter(course_id__in=seeded_course_ids).delete()
+        Course.objects.filter(pk__in=seeded_course_ids).delete()
+        Venue.objects.filter(pk__in=seeded_venue_ids).delete()
         Building.objects.filter(name__in=BUILDING_NAMES).delete()
         Facility.objects.filter(name__in=FACILITY_NAMES).delete()
         # Admin accounts are never touched: role must be lecturer as well as username.
-        User.objects.filter(
-            username__in=[entry[0] for entry in LECTURERS],
-            role=User.Role.LECTURER,
-        ).delete()
+        User.objects.filter(pk__in=seeded_lecturer_ids).delete()
 
     def _seed_facilities(self):
         return {
